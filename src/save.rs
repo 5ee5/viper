@@ -9,32 +9,19 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-const APP_DIR: &str = "viper";
+use crate::platform;
+
 const FILE_NAME: &str = "highscore";
 
-/// Where the best score lives, or `None` when no home directory is known.
+/// Where the best score lives, or `None` when no data folder is known.
 pub fn best_path() -> Option<PathBuf> {
-    best_path_from(|key| std::env::var(key).ok())
+    platform::data_dir().map(|dir| dir.join(FILE_NAME))
 }
 
-/// Path logic with the environment lookup passed in, so it can be tested.
-///
-/// - `$XDG_DATA_HOME/viper/highscore` when that is an absolute path
-/// - otherwise `~/Library/Application Support/viper` on macOS,
-///   `%APPDATA%\viper` on Windows, `~/.local/share/viper` elsewhere
+/// The desktop path with the environment lookup passed in, so it can be
+/// tested. See `platform::data_dir_from` for the folders.
 pub fn best_path_from(env: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
-    let non_empty = |key: &str| env(key).filter(|v| !v.is_empty());
-    let base = if let Some(xdg) = non_empty("XDG_DATA_HOME").filter(|v| Path::new(v).is_absolute())
-    {
-        PathBuf::from(xdg)
-    } else if cfg!(target_os = "windows") {
-        PathBuf::from(non_empty("APPDATA")?)
-    } else if cfg!(target_os = "macos") {
-        PathBuf::from(non_empty("HOME")?).join("Library/Application Support")
-    } else {
-        PathBuf::from(non_empty("HOME")?).join(".local/share")
-    };
-    Some(base.join(APP_DIR).join(FILE_NAME))
+    platform::data_dir_from(env).map(|dir| dir.join(FILE_NAME))
 }
 
 /// Read the best score. A missing file is 0. A file that doesn't hold a
