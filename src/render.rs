@@ -11,6 +11,7 @@ use viper::core::food::FoodKind;
 use viper::core::game::{Difficulty, EndCause, Event, Game, Phase};
 use viper::core::grid::{Dir, Pos, HEIGHT, WIDTH};
 
+use crate::pickups;
 use crate::Screen;
 
 // Tokens (docs/DESIGN.md).
@@ -218,7 +219,7 @@ impl Renderer {
             Screen::Play(game) => {
                 draw_panel(&l);
                 if let Some(food) = game.food() {
-                    draw_pickup_placeholder(l.center_of(food.pos), l.cell, food.kind);
+                    pickups::draw(food.kind, l.center_of(food.pos), l.cell);
                 }
                 self.draw_serpent(&l, game);
                 draw_frame_strokes(&l, true);
@@ -339,7 +340,7 @@ impl Renderer {
         for (i, kind) in FoodKind::ALL.iter().enumerate() {
             let x = left + col * (i % 4) as f32;
             let y = top_baseline + (i / 4) as f32 * c * 1.45;
-            draw_pickup_placeholder(vec2(x + c * 0.5, y - c * 0.3), c * 0.9, *kind);
+            pickups::draw(*kind, vec2(x + c * 0.5, y - c * 0.32), c * 0.9);
             let s = format!("{} {}", kind.name(), kind.points());
             self.carved(&s, x + c * 1.2, y, l.ty.t18, shade(CARRARA, 0.9), false);
         }
@@ -583,39 +584,44 @@ pub fn draw_head(center: Vec2, dir: Dir, cell: f32) {
     let fwd = vec2(dx as f32, dy as f32);
     let side = vec2(-fwd.y, fwd.x);
     let at = |u: f32, v: f32| center + (fwd * u + side * v) * cell;
+    // A spade: narrow at the neck, widest across the jaw, tapering to a
+    // blunt snout.
     let outline = [
-        (-0.50, -0.40),
-        (0.05, -0.54),
-        (0.58, -0.16),
-        (0.58, 0.16),
-        (0.05, 0.54),
-        (-0.50, 0.40),
+        (-0.52, -0.26),
+        (-0.22, -0.50),
+        (0.16, -0.46),
+        (0.50, -0.20),
+        (0.58, 0.0),
+        (0.50, 0.20),
+        (0.16, 0.46),
+        (-0.22, 0.50),
+        (-0.52, 0.26),
     ];
-    let fan = |scale: f32, color: Color| {
+    let fan = |grow: f32, color: Color| {
+        let mid = at(-0.04, 0.0);
         let pts: Vec<Vec2> = outline
             .iter()
-            .map(|&(u, v)| at(u * scale, v * scale))
+            .map(|&(u, v)| {
+                let p = at(u, v);
+                p + (p - mid).normalize_or_zero() * grow
+            })
             .collect();
-        let mid = at(0.02 * scale, 0.0);
         for i in 0..pts.len() {
             draw_triangle(mid, pts[i], pts[(i + 1) % pts.len()], color);
         }
     };
-    fan(1.12, INK);
-    fan(1.0, shade(SLATE, 0.82));
-    // A pale ochre blaze down the snout, like a viper's head marking.
-    draw_triangle(
-        at(-0.30, 0.0),
-        at(0.30, -0.10),
-        at(0.30, 0.10),
-        shade(OCHRE, 0.95),
-    );
+    fan((cell * 0.07).max(1.0), INK);
+    fan(0.0, shade(SLATE, 0.82));
+    // The viper's chevron, pointing the way it's going.
+    let w = (cell * 0.09).max(1.0);
     for v in [-0.26, 0.26] {
-        let eye = at(0.12, v);
-        draw_circle(eye.x, eye.y, cell * 0.11, OCHRE);
-        let a = at(0.12, v) - fwd * cell * 0.07;
-        let b = at(0.12, v) + fwd * cell * 0.07;
-        draw_line(a.x, a.y, b.x, b.y, (cell * 0.045).max(1.0), INK);
+        let (a, b) = (at(-0.34, v), at(0.10, 0.0));
+        draw_line(a.x, a.y, b.x, b.y, w, OCHRE);
+    }
+    for v in [-0.27, 0.27] {
+        let eye = at(0.26, v);
+        draw_circle(eye.x, eye.y, cell * 0.1, OCHRE);
+        draw_circle(eye.x, eye.y, cell * 0.045, INK);
     }
 }
 
@@ -658,23 +664,6 @@ fn draw_title_tiles(l: &Layout, laid: f32) {
             }
         }
     }
-}
-
-/// Stage-4 stand-in for the pickups: an outlined disc in the pickup's
-/// colour. Stage 5 draws each one as its own shape.
-fn draw_pickup_placeholder(center: Vec2, cell: f32, kind: FoodKind) {
-    let color = match kind {
-        FoodKind::Egg => hex(0xEDE6D2),
-        FoodKind::Fig => hex(0x6B3B78),
-        FoodKind::Grapes => hex(0x7FA33A),
-        FoodKind::Pomegranate => hex(0xB3302A),
-        FoodKind::Fish => hex(0x3E6F9E),
-        FoodKind::Amphora => hex(0xB25E36),
-        FoodKind::Aureus => OCHRE,
-        FoodKind::Laurel => hex(0x2E6B3A),
-    };
-    draw_circle(center.x, center.y, cell * 0.42, INK);
-    draw_circle(center.x, center.y, cell * 0.36, color);
 }
 
 #[cfg(test)]
