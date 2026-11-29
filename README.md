@@ -64,17 +64,22 @@ a fallback). Text uses Domitian, an OFL Palatino that is built into the game (se
 
 Viper builds into an APK with [cargo-quad-apk](https://github.com/not-fl3/cargo-quad-apk).
 The settings are in `[package.metadata.android]` in `Cargo.toml`: the package is
-`rust.viper`, it runs fullscreen in landscape, and it builds for 32- and 64-bit ARM.
-The easiest way to build it is the Docker image, which has the SDK and NDK:
+`rust.viper`, it targets Android SDK 31, runs fullscreen in landscape, and builds
+for 32- and 64-bit ARM. Build it in Docker, which has the SDK and NDK:
 
 ```bash
-docker run --rm -v $(pwd):/root/src -w /root/src notfl3/cargo-apk \
-  cargo quad-apk build --release
+./android/build-apk.sh
 ```
 
-The APK lands in `target/android-artifacts/release/apk/`. Each run is a clean
-build, so it takes a while. With USB debugging on, install or update it and read
-its log:
+The script builds `android/Dockerfile` first. That file is the `notfl3/cargo-apk`
+image with current Rust and cargo-quad-apk from its GitHub master, because the
+image's own Rust 1.79 and cargo-quad-apk 0.1.4 can't build Viper. The first run
+downloads the image (several GB) and compiles everything; later runs are quick.
+The script also keeps the debug signing key in `~/.config/viper-android` (set
+`VIPER_ANDROID_KEYS` to move it) and gives the build files back to your user.
+
+The APK lands in `target/android-artifacts/release/apk/`. With USB debugging on,
+install or update it and read its log:
 
 ```bash
 adb install -r target/android-artifacts/release/apk/viper.apk
@@ -83,7 +88,7 @@ adb logcat --pid=$(adb shell pidof -s rust.viper)
 
 ### Signing
 
-By default cargo-quad-apk signs with a debug key it generates. That's fine for
+By default the APK is signed with the debug key the script keeps. That's fine for
 your own phone but not for sharing or Google Play. To sign with your own key, make
 a keystore once and keep it safe:
 
@@ -91,12 +96,11 @@ a keystore once and keep it safe:
 keytool -v -genkey -keystore viper.keystore -alias viper -keyalg RSA -validity 10000
 ```
 
-Then build unsigned and sign it (`zipalign` and `apksigner` come with the Android
-build tools, and are also in the Docker image):
+Then build unsigned and sign it. `zipalign` and `apksigner` come with the Android
+build tools, and are also in the image under `/opt/android-sdk-linux/build-tools/`.
 
 ```bash
-docker run --rm -v $(pwd):/root/src -w /root/src notfl3/cargo-apk \
-  cargo quad-apk build --release --nosign
+./android/build-apk.sh --nosign
 zipalign -f -p 4 target/android-artifacts/release/apk/viper.apk viper-aligned.apk
 apksigner sign --ks viper.keystore --ks-key-alias viper viper-aligned.apk
 apksigner verify viper-aligned.apk
@@ -164,7 +168,8 @@ storage.
   the only audio user.
 - `src/main.rs`: window, screen flow and wiring.
 - `assets/fonts/`: the bundled Domitian font and its license.
-- `android/`: the launcher icon (`icon.svg`, rendered into `res/`).
+- `android/`: the launcher icon (`icon.svg`, rendered into `res/`), the build
+  image (`Dockerfile`) and `build-apk.sh`.
 - `docs/DESIGN.md`: the visual design: tokens, type, layout and principles.
 
 Run the tests with `cargo test`.

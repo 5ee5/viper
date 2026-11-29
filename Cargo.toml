@@ -26,6 +26,9 @@ audrey = { version = "0.3", default-features = false, features = ["wav"] }
 package_name = "rust.viper"
 label = "Viper"
 version_code = 1
+# The SDK it compiles and targets, the newest platform in the
+# notfl3/cargo-apk image. Google Play needs a newer target than this.
+android_version = 31
 # Phones; add "x86_64-linux-android" to run in the emulator.
 build_targets = ["armv7-linux-androideabi", "aarch64-linux-android"]
 res = "android/res"
@@ -36,3 +39,5 @@ fullscreen = true
 [package.metadata.android.activity_attributes]
 # Either landscape way up, following the phone's rotation lock.
 "android:screenOrientation" = "userLandscape"
+# The launcher starts it, and Android 12+ needs this stated.
+"android:exported" = "true"
