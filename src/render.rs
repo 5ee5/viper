@@ -241,7 +241,7 @@ impl Renderer {
         }
     }
 
-    pub fn draw(&mut self, screen: &Screen, best: u32, dt: f64) {
+    pub fn draw(&mut self, screen: &Screen, best: u32, muted: bool, dt: f64) {
         clear_background(FLOOR);
         self.fx.update(dt as f32);
         let still = Layout::compute(Vec2::ZERO);
@@ -274,6 +274,13 @@ impl Renderer {
                     _ => self.results_clock = 0.0,
                 }
             }
+        }
+        if muted {
+            let note = "Sound off, M to turn on";
+            let w = self.measure(note, still.ty.t18, false);
+            let x = still.origin.x + still.board.x - w;
+            let y = still.bottom() + still.cell * 4.0;
+            self.carved(note, x, y, still.ty.t18, shade(CARRARA, 0.85), false);
         }
     }
 
