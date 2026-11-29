@@ -18,7 +18,7 @@ pub const START_DIR: Dir = Dir::Right;
 
 /// How many pickups lie on the floor at once. The C++ game had one; on a
 /// 48×20 interior that left long stretches of empty travel.
-pub const PICKUPS: usize = 3;
+pub const PICKUPS: usize = 5;
 
 /// Turns pressed faster than the snake steps wait here, at most this many.
 pub const TURN_QUEUE: usize = 2;
