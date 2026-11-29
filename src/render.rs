@@ -108,24 +108,14 @@ fn smoothstep(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-const BOLD_FONTS: [&str; 2] = [
-    "/usr/share/fonts/urw-fonts/P052-Bold.ttf",
-    "/usr/share/fonts/liberation-fonts/LiberationSerif-Bold.ttf",
-];
-const REGULAR_FONTS: [&str; 2] = [
-    "/usr/share/fonts/urw-fonts/P052-Roman.ttf",
-    "/usr/share/fonts/liberation-fonts/LiberationSerif-Regular.ttf",
-];
-
-fn load_font(paths: &[&str]) -> Option<Font> {
-    paths.iter().find_map(|path| {
-        let bytes = std::fs::read(path).ok()?;
-        load_ttf_font_from_bytes(&bytes).ok()
-    })
-}
+/// Domitian, an OFL cut of Palatino from URW's Palladio, built into the
+/// binary so the text looks the same everywhere, Android included. See
+/// `assets/fonts/README.md` for its license.
+const BOLD_FONT: &[u8] = include_bytes!("../assets/fonts/Domitian-Bold.otf");
+const REGULAR_FONT: &[u8] = include_bytes!("../assets/fonts/Domitian-Roman.otf");
 
 /// Bold for the title, numbers and headlines; regular for labels and help.
-/// Missing fonts fall back to macroquad's built-in one.
+/// A font that fails to load falls back to macroquad's built-in one.
 pub struct Fonts {
     bold: Option<Font>,
     regular: Option<Font>,
@@ -134,8 +124,8 @@ pub struct Fonts {
 impl Fonts {
     pub fn load() -> Self {
         Self {
-            bold: load_font(&BOLD_FONTS),
-            regular: load_font(&REGULAR_FONTS),
+            bold: load_ttf_font_from_bytes(BOLD_FONT).ok(),
+            regular: load_ttf_font_from_bytes(REGULAR_FONT).ok(),
         }
     }
 
