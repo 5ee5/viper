@@ -43,7 +43,7 @@ pub enum Screen {
     Menu {
         selected: usize,
     },
-    Play(Game),
+    Play(Box<Game>),
 }
 
 struct App {
@@ -138,7 +138,7 @@ impl App {
             // key that started it isn't also read as game input.
             self.difficulty = difficulty;
             let seed = self.next_seed();
-            self.screen = Screen::Play(Game::new(difficulty, self.best, seed));
+            self.screen = Screen::Play(Box::new(Game::new(difficulty, self.best, seed)));
         } else if to_menu {
             self.screen = Screen::Menu {
                 selected: Difficulty::ALL
