@@ -319,12 +319,14 @@ impl Renderer {
         let c = l.cell;
         // The head slides from the neck into its new cell over the first
         // part of each step; the tail tile shrinks out of the cell it left.
-        let slide =
-            if self.reduced_motion || !matches!(game.phase(), Phase::Playing | Phase::Paused) {
-                1.0
-            } else {
-                smoothstep(game.step_progress() as f32 * 2.5)
-            };
+        let slide = if self.reduced_motion
+            || !game.has_moved()
+            || !matches!(game.phase(), Phase::Playing | Phase::Paused)
+        {
+            1.0
+        } else {
+            smoothstep(game.step_progress() as f32 * 2.5)
+        };
 
         if let (Some(tail), Some(&last)) = (game.vacated(), snake.back()) {
             if slide < 1.0 && adjacent(tail, last) {
@@ -381,20 +383,24 @@ impl Renderer {
             self.carved(&value, x, value_y, ty.t36, face, true);
             x += c * 6.5;
         }
-        self.draw_legend(l, x + c * 1.0, label_y);
+        self.draw_legend(l, label_y, value_y);
     }
 
-    /// Eight pickups with their points, in two rows of four, right of the
-    /// numbers.
-    fn draw_legend(&self, l: &Layout, left: f32, top_baseline: f32) {
+    /// The eight pickups and their points, in one row ending at the
+    /// panel's right edge. The drawings name the pickups; the points are what
+    /// the player needs to compare.
+    fn draw_legend(&self, l: &Layout, label_y: f32, value_y: f32) {
         let c = l.cell;
-        let col = ((l.origin.x + l.board.x - left) / 4.0).max(c * 4.0);
+        let ty = l.ty;
+        let col = c * 2.75;
+        let left = l.origin.x + l.board.x - col * FoodKind::ALL.len() as f32 + c * 0.25;
+        self.carved("Points", left, label_y, ty.t18, shade(CARRARA, 0.82), false);
         for (i, kind) in FoodKind::ALL.iter().enumerate() {
-            let x = left + col * (i % 4) as f32;
-            let y = top_baseline + (i / 4) as f32 * c * 1.45;
-            pickups::draw(*kind, vec2(x + c * 0.5, y - c * 0.32), c * 0.9);
-            let s = format!("{} {}", kind.name(), kind.points());
-            self.carved(&s, x + c * 1.2, y, l.ty.t18, shade(CARRARA, 0.9), false);
+            let x = left + col * i as f32;
+            let y = value_y - ty.t36 * 0.12;
+            pickups::draw(*kind, vec2(x + c * 0.5, y - c * 0.36), c * 0.95);
+            let points = kind.points().to_string();
+            self.carved(&points, x + c * 1.1, y, ty.t24, CARRARA, true);
         }
     }
 
@@ -499,7 +505,7 @@ impl Renderer {
             with_alpha(GROUT, 0.72 * a),
         );
 
-        let size = vec2(c * 22.0, c * 17.0);
+        let size = vec2(c * 22.0, c * 17.6);
         let top_left = l.center() - size / 2.0 + vec2(0.0, rise);
         draw_tabula(top_left, size, c, a);
 

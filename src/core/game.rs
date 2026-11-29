@@ -384,6 +384,12 @@ impl Game {
         self.vacated
     }
 
+    /// True once the snake has taken a step this run. Before that there is
+    /// no previous cell to slide the head from.
+    pub fn has_moved(&self) -> bool {
+        self.laid > START.len() as u64
+    }
+
     /// A number that stays with each body segment as the snake moves:
     /// segment `i` (0 = head) was the `stone_id(i)`-th stone laid. The
     /// renderer uses it to keep markings fixed on the body. `i == len` is the
@@ -453,6 +459,7 @@ mod tests {
         assert_eq!(cells, START);
         assert_eq!(g.dir(), Dir::Right);
         assert_eq!(g.score(), 0);
+        assert!(!g.has_moved());
         let food = g.food().unwrap();
         assert!(!food.pos.is_frame());
         assert!(!START.contains(&food.pos));

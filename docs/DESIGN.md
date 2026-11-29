@@ -52,9 +52,11 @@ I to X, because it really is a 1 to 10 scale. Scores stay in Arabic figures, so
 they're quick to read.
 
 **Layout:** the panel is centred, with a carved strip on the floor underneath. On
-the left of the strip are score, best, mode and speed in columns. On the right is
-the pickup legend, in two rows of four. There are no boxes or cards; text is
-left-aligned on the floor.
+the left of the strip are score, best, mode and speed in columns. On the right,
+under a "Points" label, the eight pickups sit in one row, each with its value. The
+drawings name the pickups, so the legend doesn't spell them out. (Spelled out,
+"Laurel wreath 15" alone was wider than its slot.) There are no boxes or cards; text
+is left-aligned on the floor.
 
 ```
  ┌~~~~~~~~~~~~~~~~~~~~~~~~ meander band ~~~~~~~~~~~~~~~~~~~~~~┐
@@ -63,8 +65,8 @@ left-aligned on the floor.
  ┊ ▫ ▫ ◆ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ┊
  ┊ ▫ ▫ ▪◆▪ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ┊
  └~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~┘
-  Score   Best   Mode     Speed     ◯ Egg 1    ◯ Fig 3    …
-  42      58     Normal   IV        ◯ Fish 9   ◯ Amphora 11 …
+  Score   Best   Mode     Speed       Points
+  42      58     Normal   IV          ◯1  ◯3  ◯5  ◯7  ◯9  ◯11  ◯13  ◯15
 ```
 
 ## Principles
