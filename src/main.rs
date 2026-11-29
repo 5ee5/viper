@@ -3,6 +3,7 @@
 //! This file owns the window, the screen flow (menu, play, results) and the
 //! wiring between the headless core and the input, drawing and saving.
 
+mod fx;
 mod input;
 mod pickups;
 mod render;
