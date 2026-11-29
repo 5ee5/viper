@@ -4,3 +4,4 @@
 //! tested headless. The binary in `main.rs` adds input, drawing and sound.
 
 pub mod core;
+pub mod save;
