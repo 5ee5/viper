@@ -210,7 +210,19 @@ pub struct Renderer {
     fonts: Fonts,
     fx: Fx,
     reduced_motion: bool,
+    /// Seconds spent on the menu, for the title ripple (played once).
+    title_clock: f32,
+    /// Seconds since the results slab appeared.
+    results_clock: f32,
 }
+
+/// Seconds for the title's tiles to be laid, left to right.
+const TITLE_RIPPLE: f32 = 0.9;
+/// How long a single title tile takes to settle.
+const TILE_SETTLE: f32 = 0.16;
+/// Seconds for the menu choices to fade in once the title is laid.
+const MENU_FADE: f32 = 0.35;
+const SLAB_RISE: f32 = 0.4;
 
 impl Renderer {
     pub fn new(fonts: Fonts, reduced_motion: bool) -> Self {
@@ -218,6 +230,8 @@ impl Renderer {
             fonts,
             fx: Fx::new(reduced_motion),
             reduced_motion,
+            title_clock: 0.0,
+            results_clock: 0.0,
         }
     }
 
@@ -234,6 +248,7 @@ impl Renderer {
         match screen {
             Screen::Menu { selected } => {
                 self.fx.clear();
+                self.title_clock += dt as f32;
                 self.draw_menu(&still, *selected, best);
             }
             Screen::Play(game) => {
@@ -252,8 +267,11 @@ impl Renderer {
                 self.draw_strip(&l, game);
                 match game.phase() {
                     Phase::Paused => self.draw_paused(&l),
-                    Phase::Over => self.draw_results(&l, game),
-                    _ => {}
+                    Phase::Over => {
+                        self.results_clock += dt as f32;
+                        self.draw_results(&still, game);
+                    }
+                    _ => self.results_clock = 0.0,
                 }
             }
         }
@@ -283,7 +301,8 @@ impl Renderer {
     /// Text cut into the floor: a dark lip above, the face below it.
     fn carved(&self, s: &str, x: f32, y: f32, size: f32, color: Color, bold: bool) -> f32 {
         let lip = (size / 18.0).max(1.0);
-        self.text(s, x, y - lip, size, shade(FLOOR, 0.55), bold);
+        let lip_color = with_alpha(shade(FLOOR, 0.55), color.a);
+        self.text(s, x, y - lip, size, lip_color, bold);
         self.text(s, x, y, size, color, bold)
     }
 
@@ -381,11 +400,22 @@ impl Renderer {
 
     // ----------------------------------------------------------------- menu
 
+    /// The menu, and the one choreographed moment: VIPER is laid tile by
+    /// tile on the empty floor, then the choices fade in beneath it.
     fn draw_menu(&self, l: &Layout, selected: usize, best: u32) {
+        let t = if self.reduced_motion {
+            f32::INFINITY
+        } else {
+            self.title_clock
+        };
         draw_panel(l);
-        draw_title_tiles(l, 1.0);
+        draw_title_tiles(l, t);
         draw_frame_strokes(l, false);
 
+        let a = smoothstep((t - TITLE_RIPPLE - TILE_SETTLE) / MENU_FADE);
+        if a <= 0.0 {
+            return;
+        }
         let c = l.cell;
         let ty = l.ty;
         let cx = l.center().x;
@@ -394,8 +424,15 @@ impl Renderer {
             let chosen = i == selected;
             let color = if chosen { INK } else { shade(SLATE, 1.25) };
             let w = self.measure(d.label(), ty.t36, chosen);
-            self.text(d.label(), cx - w / 2.0, y, ty.t36, color, chosen);
-            if chosen {
+            self.text(
+                d.label(),
+                cx - w / 2.0,
+                y,
+                ty.t36,
+                with_alpha(color, a),
+                chosen,
+            );
+            if chosen && a > 0.5 {
                 draw_head(
                     vec2(cx - w / 2.0 - c * 1.4, y - ty.t36 * 0.33),
                     Dir::Right,
@@ -407,7 +444,14 @@ impl Renderer {
 
         let help_y = l.bottom() + c * 1.6;
         let line = format!("Best {best}");
-        self.carved(&line, l.origin.x, help_y, ty.t24, CARRARA, true);
+        self.carved(
+            &line,
+            l.origin.x,
+            help_y,
+            ty.t24,
+            with_alpha(CARRARA, a),
+            true,
+        );
         let keys = "Up and down to choose, Enter or Space to start, Q to quit";
         let w = self.measure(keys, ty.t18, false);
         self.carved(
@@ -415,7 +459,7 @@ impl Renderer {
             l.origin.x + l.board.x - w,
             help_y,
             ty.t18,
-            shade(CARRARA, 0.85),
+            with_alpha(shade(CARRARA, 0.85), a),
             false,
         );
     }
@@ -436,49 +480,84 @@ impl Renderer {
         self.centered(help, c.x, c.y + l.cell * 1.6, l.ty.t18, CARRARA, false);
     }
 
+    /// The results, carved on a tabula ansata: a stone plaque with
+    /// dovetail handles, rising onto the dimmed floor.
     fn draw_results(&self, l: &Layout, game: &Game) {
+        let c = l.cell;
+        let ty = l.ty;
+        let a = if self.reduced_motion {
+            1.0
+        } else {
+            smoothstep(self.results_clock / SLAB_RISE)
+        };
+        let rise = (1.0 - a) * (1.0 - a) * c * 2.0;
         draw_rectangle(
             l.origin.x,
             l.origin.y,
             l.board.x,
             l.board.y,
-            with_alpha(GROUT, 0.72),
+            with_alpha(GROUT, 0.72 * a),
         );
-        let c = l.cell;
-        let cx = l.center().x;
-        let mut y = l.origin.y + c * 6.0;
+
+        let size = vec2(c * 22.0, c * 17.0);
+        let top_left = l.center() - size / 2.0 + vec2(0.0, rise);
+        draw_tabula(top_left, size, c, a);
+
+        let ink = with_alpha(INK, a);
+        let faint = with_alpha(shade(SLATE, 1.4), a);
+        let gilt = with_alpha(shade(OCHRE, 0.85), a);
+        let cx = top_left.x + size.x / 2.0;
+        let mut y = top_left.y + c * 2.6;
         let headline = match game.end_cause() {
             Some(EndCause::Complete) => "Floor complete",
             _ => "The floor cracked",
         };
-        self.centered(headline, cx, y, l.ty.t48, CARRARA, true);
-        y += c * 2.4;
-        self.centered(
-            &format!("Score {}", game.score()),
-            cx,
-            y,
-            l.ty.t36,
-            CARRARA,
-            true,
-        );
-        y += c * 1.8;
-        self.centered(
-            &format!("Best {}", game.best()),
-            cx,
-            y,
-            l.ty.t24,
-            CARRARA,
-            false,
-        );
-        if game.is_new_best() {
-            y += c * 1.5;
-            self.centered("New best", cx, y, l.ty.t24, OCHRE, true);
+        self.centered(headline, cx, y, ty.t36, ink, true);
+        y += c * 1.4;
+
+        let stats = game.stats();
+        let best_find = stats.best_find();
+        let rows: [(&str, String); 7] = [
+            ("Score", game.score().to_string()),
+            ("Best", game.best().to_string()),
+            ("Length", game.snake().len().to_string()),
+            ("Finds", stats.total_eaten().to_string()),
+            (
+                "Best find",
+                best_find.map_or("None".to_owned(), |k| k.name().to_owned()),
+            ),
+            ("Time", format_time(stats.time)),
+            ("Mode", game.difficulty().label().to_owned()),
+        ];
+        let left = top_left.x + c * 3.0;
+        let right = top_left.x + size.x - c * 3.0;
+        let line_w = (c * 0.05).max(1.0);
+        for (label, value) in rows {
+            y += c * 1.25;
+            let new_best = label == "Best" && game.is_new_best();
+            self.text(label, left, y, ty.t24, ink, false);
+            let face = if new_best { gilt } else { ink };
+            let w = self.measure(&value, ty.t24, true);
+            self.text(&value, right - w, y, ty.t24, face, true);
+            if let (true, Some(kind)) = (label == "Best find", best_find) {
+                pickups::draw(kind, vec2(right - w - c * 0.8, y - ty.t24 * 0.33), c * 0.85);
+            }
+            if new_best {
+                // Gilded, as the letters of a dedication were.
+                let note = "New best";
+                let nw = self.measure(note, ty.t18, true);
+                self.text(note, right - w - c * 0.6 - nw, y, ty.t18, gilt, true);
+            }
+            // An incised guide line, as on a laid-out inscription.
+            let gy = y + c * 0.3;
+            draw_line(left, gy, right, gy, line_w, faint);
         }
-        y += c * 2.8;
-        self.centered("Press R to play again", cx, y, l.ty.t24, CARRARA, true);
-        y += c * 1.3;
+
+        y += c * 2.0;
+        self.centered("Press R to play again", cx, y, ty.t24, ink, true);
+        y += c * 1.1;
         let help = "Enter or Esc for the menu, Q to quit";
-        self.centered(help, cx, y, l.ty.t18, CARRARA, false);
+        self.centered(help, cx, y, ty.t18, with_alpha(SLATE, a), false);
     }
 }
 
@@ -658,9 +737,10 @@ pub fn draw_head(center: Vec2, dir: Dir, cell: f32) {
     }
 }
 
-/// "VIPER" laid in slate tesserae on the panel, five rows by letter.
-/// `laid` (0..1) is how much of it has been set, left to right.
-fn draw_title_tiles(l: &Layout, laid: f32) {
+/// "VIPER" laid in slate tesserae on the panel, 5×7 stones a letter.
+/// `t` is seconds since the menu opened: tiles are set in a ripple from
+/// left to right, each pressing in slightly proud and then settling.
+fn draw_title_tiles(l: &Layout, t: f32) {
     const GLYPHS: [[&str; 7]; 5] = [
         [
             "X...X", "X...X", "X...X", "X...X", ".X.X.", ".X.X.", "..X..",
@@ -680,7 +760,6 @@ fn draw_title_tiles(l: &Layout, laid: f32) {
     ];
     let left = (WIDTH - 29) / 2;
     let top = 3;
-    let total = 29.0;
     for (g, glyph) in GLYPHS.iter().enumerate() {
         for (row, line) in glyph.iter().enumerate() {
             for (col, ch) in line.chars().enumerate() {
@@ -689,14 +768,75 @@ fn draw_title_tiles(l: &Layout, laid: f32) {
                 }
                 let x = left + (g * 6 + col) as i32;
                 let y = top + row as i32;
-                let order = (g * 6 + col) as f32 / total;
-                if order > laid {
+                let order = (g * 6 + col) as f32 / 28.0 * 0.92 + row as f32 * 0.012;
+                let age = t - order * TITLE_RIPPLE;
+                if age < 0.0 {
                     continue;
                 }
-                body_tile(l, Pos::new(x, y), 0.94, (x + y).rem_euclid(2) == 0);
+                let settle = 1.0 - smoothstep(age / TILE_SETTLE);
+                let size = 0.94 + 0.34 * settle;
+                body_tile(l, Pos::new(x, y), size, (x + y).rem_euclid(2) == 0);
             }
         }
     }
+}
+
+/// The plaque: a marble slab with an incised double border and a
+/// dovetail handle (ansa) on each side, each with a fixing hole.
+fn draw_tabula(top_left: Vec2, size: Vec2, c: f32, a: f32) {
+    let slab = with_alpha(hex(0xE6E7E2), a);
+    let edge = with_alpha(INK, a);
+    let cy = top_left.y + size.y / 2.0;
+    let (left, right) = (top_left.x, top_left.x + size.x);
+    let ear = c * 2.4;
+    let half = size.y * 0.32;
+    // A soft drop shadow so the slab sits on the floor.
+    let drop = c * 0.25;
+    draw_rectangle(
+        left + drop,
+        top_left.y + drop,
+        size.x,
+        size.y,
+        with_alpha(INK, 0.35 * a),
+    );
+    for (base_x, dir) in [(left, -1.0), (right, 1.0)] {
+        let tip = vec2(base_x, cy);
+        let b1 = vec2(base_x + dir * ear, cy - half);
+        let b2 = vec2(base_x + dir * ear, cy + half);
+        let grow = c * 0.12;
+        let g1 = b1 + vec2(dir * grow, -grow);
+        let g2 = b2 + vec2(dir * grow, grow);
+        draw_triangle(tip - vec2(dir * grow, 0.0), g1, g2, edge);
+        draw_triangle(tip, b1, b2, slab);
+        let hole = vec2(base_x + dir * ear * 0.62, cy);
+        draw_circle(hole.x, hole.y, c * 0.16, edge);
+    }
+    let border = c * 0.12;
+    draw_rectangle(
+        left - border,
+        top_left.y - border,
+        size.x + border * 2.0,
+        size.y + border * 2.0,
+        edge,
+    );
+    draw_rectangle(left, top_left.y, size.x, size.y, slab);
+    let line = (c * 0.06).max(1.0);
+    for inset in [c * 0.6, c * 0.85] {
+        draw_rectangle_lines(
+            left + inset,
+            top_left.y + inset,
+            size.x - inset * 2.0,
+            size.y - inset * 2.0,
+            line,
+            with_alpha(shade(SLATE, 1.5), a),
+        );
+    }
+}
+
+/// Play time as m:ss.
+pub fn format_time(secs: f64) -> String {
+    let total = secs.max(0.0) as u64;
+    format!("{}:{:02}", total / 60, total % 60)
 }
 
 #[cfg(test)]
@@ -718,6 +858,14 @@ mod tests {
     fn contrast(a: Color, b: Color) -> f32 {
         let (la, lb) = (luminance(a), luminance(b));
         (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    }
+
+    #[test]
+    fn time_reads_as_minutes_and_seconds() {
+        assert_eq!(format_time(0.0), "0:00");
+        assert_eq!(format_time(59.9), "0:59");
+        assert_eq!(format_time(83.2), "1:23");
+        assert_eq!(format_time(3600.0), "60:00");
     }
 
     #[test]
