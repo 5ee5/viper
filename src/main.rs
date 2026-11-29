@@ -4,6 +4,7 @@
 //! wiring between the headless core and the input, drawing and saving.
 
 mod input;
+mod pickups;
 mod render;
 
 use std::path::PathBuf;
