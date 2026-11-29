@@ -254,7 +254,7 @@ impl Renderer {
             Screen::Play(game) => {
                 let l = Layout::compute(self.fx.shake(still.cell));
                 draw_panel(&l);
-                if let Some(food) = game.food() {
+                for food in game.foods() {
                     pickups::draw(food.kind, l.center_of(food.pos), l.cell);
                 }
                 self.draw_serpent(&l, game);
