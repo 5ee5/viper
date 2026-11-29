@@ -60,18 +60,76 @@ On Linux you need the OpenGL, X11 and ALSA development libraries (Wayland works 
 a fallback). Text uses Domitian, an OFL Palatino that is built into the game (see
 [`assets/fonts/README.md`](assets/fonts/README.md)).
 
+## Android
+
+Viper builds into an APK with [cargo-quad-apk](https://github.com/not-fl3/cargo-quad-apk).
+The settings are in `[package.metadata.android]` in `Cargo.toml`: the package is
+`rust.viper`, it runs fullscreen in landscape, and it builds for 32- and 64-bit ARM.
+The easiest way to build it is the Docker image, which has the SDK and NDK:
+
+```bash
+docker run --rm -v $(pwd):/root/src -w /root/src notfl3/cargo-apk \
+  cargo quad-apk build --release
+```
+
+The APK lands in `target/android-artifacts/release/apk/`. Each run is a clean
+build, so it takes a while. With USB debugging on, install or update it and read
+its log:
+
+```bash
+adb install -r target/android-artifacts/release/apk/viper.apk
+adb logcat --pid=$(adb shell pidof -s rust.viper)
+```
+
+### Signing
+
+By default cargo-quad-apk signs with a debug key it generates. That's fine for
+your own phone but not for sharing or Google Play. To sign with your own key, make
+a keystore once and keep it safe:
+
+```bash
+keytool -v -genkey -keystore viper.keystore -alias viper -keyalg RSA -validity 10000
+```
+
+Then build unsigned and sign it (`zipalign` and `apksigner` come with the Android
+build tools, and are also in the Docker image):
+
+```bash
+docker run --rm -v $(pwd):/root/src -w /root/src notfl3/cargo-apk \
+  cargo quad-apk build --release --nosign
+zipalign -f -p 4 target/android-artifacts/release/apk/viper.apk viper-aligned.apk
+apksigner sign --ks viper.keystore --ks-key-alias viper viper-aligned.apk
+apksigner verify viper-aligned.apk
+```
+
+Android only installs an update over an app signed with the same key. Sign every
+release with the same keystore, and raise `version_code` in `Cargo.toml` each
+time. If the key is lost, players have to uninstall (which deletes their best
+score) to install a build signed with a new one. The same goes for switching
+between the debug key and your own.
+
 ## Controls
 
 | Key | Action |
 | --- | --- |
 | Arrows or WASD | Turn |
-| Enter or Space | Start from the menu |
+| Enter or Space | Start from the menu, or switch reduced motion |
 | P or Esc | Pause and carry on |
 | R | Play again after a run |
 | Enter or Esc | Back to the menu after a run |
 | Q | Quit (menu, pause, results) |
 | M | Sound on and off |
 | N | Music on and off |
+
+On a phone:
+
+| Touch | Action |
+| --- | --- |
+| Swipe | Turn. Keep dragging to chain turns, e.g. right then up in one stroke |
+| Swipe up or down, tap | Choose and start from the menu |
+| Pause button (top right) | Pause and carry on |
+| Tap | Carry on from the pause screen, or play again after a run |
+| Back | Like Esc: pause, or back to the menu after a run |
 
 ## Best score and settings
 
@@ -88,8 +146,11 @@ storage.
   - `food.rs`: the eight pickups, the weighted roll and placement.
   - `game.rs`: stepping, the turn queue, eating, speed, death, stats and events.
   - `rng.rs`: a small seeded xorshift generator.
-- `src/save.rs`: best-score path, load and atomic save (tested).
-- `src/input.rs`: keyboard to core input.
+- `src/save.rs`: best-score and settings paths, load and atomic save (tested).
+- `src/platform.rs`: the one file that checks for Android: the data folder, touch,
+  screen density and the reduced motion default.
+- `src/input/`: keyboard (`keyboard.rs`) and touch (`touch.rs`, pure and tested)
+  merged into core input in `mod.rs`.
 - `src/render.rs`: all drawing, laid out from the window size each frame: the
   panel, serpent, strip, menu and results plaque.
 - `src/pickups.rs`: the eight pickup drawings.
@@ -102,6 +163,8 @@ storage.
 - `src/audio.rs`: plays sounds in answer to game events and fades the music stems;
   the only audio user.
 - `src/main.rs`: window, screen flow and wiring.
+- `assets/fonts/`: the bundled Domitian font and its license.
+- `android/`: the launcher icon (`icon.svg`, rendered into `res/`).
 - `docs/DESIGN.md`: the visual design: tokens, type, layout and principles.
 
 Run the tests with `cargo test`.
