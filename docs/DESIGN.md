@@ -102,6 +102,26 @@ is left-aligned on the floor.
 - `VIPER_REDUCED_MOTION=1` turns off the shake, the head and tail slides, the title
   ripple and the slab's rise.
 
+## Sound
+The sound comes from the same courtyard. Everything is synthesized in code.
+- **Music:** an original dance in D Dorian, 3/4 at 120, sixteen bars.
+  - A lyre plucks arpeggios through Dm, C, G, F and Am. The B natural in G is the
+    Dorian colour.
+  - An aulos (two slightly detuned reeds with breath) carries the tune.
+  - A frame drum plays a low "dum" on one and "tek" slaps after.
+  - A sistrum shimmers on the eighths.
+  - The layers build with the speed level: lyre from the start, aulos from II, drum
+    from IV, sistrum from VII. Pausing or ending a run falls back to the lyre alone.
+  - The tune ends each loop on a held note and a breath. The loop point sits inside
+    that rest, because macroquad's mixer misplaces about 93 ms each time a loop
+    wraps.
+- **Effects** are stone and courtyard:
+  - A stone tap for each turn. A step would be too busy at 55 ms.
+  - A lyre pluck for each find, pitched up the Dorian scale from egg to laurel.
+  - A buccina call for the laurel, a sistrum shake for a speed-up.
+  - A crack with splinters over a frame drum for death, and a thud as the plaque
+    lands.
+
 ## Rejected
 - "Neon snake across a wrapped arena", the C++ game's tagline. Neon on black is
   the dark-plus-one-bright-accent default.
