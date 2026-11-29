@@ -40,6 +40,12 @@ pub enum Gesture {
     Pause,
 }
 
+/// How much of the top of the screen the pause button and its margins
+/// take, in touch pixels. A board turned for portrait starts below it.
+pub fn pause_band(px_per_dp: f32) -> f32 {
+    (PAUSE_BUTTON_DP + PAUSE_MARGIN_DP * 2.0) * px_per_dp
+}
+
 /// Where the pause button sits on a screen of `size`, in touch pixels.
 pub fn pause_button(size: Vec2, px_per_dp: f32) -> Rect {
     let side = PAUSE_BUTTON_DP * px_per_dp;
