@@ -11,6 +11,7 @@ use viper::core::food::FoodKind;
 use viper::core::game::{Difficulty, EndCause, Event, Game, Phase};
 use viper::core::grid::{Dir, Pos, HEIGHT, WIDTH};
 
+use crate::fx::Fx;
 use crate::pickups;
 use crate::Screen;
 
@@ -46,6 +47,16 @@ pub fn shade(c: Color, f: f32) -> Color {
         (c.g * f).clamp(0.0, 1.0),
         (c.b * f).clamp(0.0, 1.0),
         c.a,
+    )
+}
+
+/// Blend from `a` to `b` by `t` (0..1).
+pub fn mix(a: Color, b: Color, t: f32) -> Color {
+    Color::new(
+        a.r + (b.r - a.r) * t,
+        a.g + (b.g - a.g) * t,
+        a.b + (b.b - a.b) * t,
+        a.a + (b.a - a.a) * t,
     )
 }
 
@@ -197,6 +208,7 @@ impl Layout {
 
 pub struct Renderer {
     fonts: Fonts,
+    fx: Fx,
     reduced_motion: bool,
 }
 
@@ -204,25 +216,39 @@ impl Renderer {
     pub fn new(fonts: Fonts, reduced_motion: bool) -> Self {
         Self {
             fonts,
+            fx: Fx::new(reduced_motion),
             reduced_motion,
         }
     }
 
-    /// Effects hook; nothing reacts yet.
-    pub fn handle(&mut self, _events: &[Event]) {}
+    pub fn handle(&mut self, events: &[Event]) {
+        for event in events {
+            self.fx.handle(event);
+        }
+    }
 
-    pub fn draw(&mut self, screen: &Screen, best: u32, _dt: f64) {
+    pub fn draw(&mut self, screen: &Screen, best: u32, dt: f64) {
         clear_background(FLOOR);
-        let l = Layout::compute(Vec2::ZERO);
+        self.fx.update(dt as f32);
+        let still = Layout::compute(Vec2::ZERO);
         match screen {
-            Screen::Menu { selected } => self.draw_menu(&l, *selected, best),
+            Screen::Menu { selected } => {
+                self.fx.clear();
+                self.draw_menu(&still, *selected, best);
+            }
             Screen::Play(game) => {
+                let l = Layout::compute(self.fx.shake(still.cell));
                 draw_panel(&l);
                 if let Some(food) = game.food() {
                     pickups::draw(food.kind, l.center_of(food.pos), l.cell);
                 }
                 self.draw_serpent(&l, game);
+                self.fx.draw_crack(&l);
                 draw_frame_strokes(&l, true);
+                let t24 = l.ty.t24;
+                self.fx.draw_particles(&l, |s, at, k, color| {
+                    self.centered(s, at.x, at.y, t24, with_alpha(color, k), true);
+                });
                 self.draw_strip(&l, game);
                 match game.phase() {
                     Phase::Paused => self.draw_paused(&l),
@@ -323,10 +349,17 @@ impl Renderer {
             ("Mode", game.difficulty().label().to_owned()),
             ("Speed", roman(game.speed_level())),
         ];
+        let flash = self.fx.speed_flash();
         let mut x = l.origin.x;
-        for (name, value) in cols {
+        for (i, (name, value)) in cols.into_iter().enumerate() {
+            // The speed numeral glows ochre for a moment when it goes up.
+            let face = if i == 3 && flash > 0.0 {
+                mix(CARRARA, OCHRE, flash)
+            } else {
+                CARRARA
+            };
             self.carved(name, x, label_y, ty.t18, label, false);
-            self.carved(&value, x, value_y, ty.t36, CARRARA, true);
+            self.carved(&value, x, value_y, ty.t36, face, true);
             x += c * 6.5;
         }
         self.draw_legend(l, x + c * 1.0, label_y);
