@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Viper
+GenericName=Snake game
+Comment=A Snake game laid as a Roman floor mosaic
+# install.sh replaces this with the full path to the installed game.
+Exec=viper
+Icon=viper
+Terminal=false
+Categories=Game;ArcadeGame;
+Keywords=snake;mosaic;roman;
+StartupWMClass=viper
