@@ -5,9 +5,10 @@
 mod keyboard;
 mod touch;
 
-use macroquad::input::TouchPhase;
+use macroquad::input::utils::{register_input_subscriber, repeat_all_miniquad_input};
 use macroquad::math::Rect;
-use macroquad::prelude::{is_key_pressed, screen_height, screen_width, touches, vec2, KeyCode};
+use macroquad::miniquad::{EventHandler, TouchPhase};
+use macroquad::prelude::{is_key_pressed, screen_height, screen_width, vec2, KeyCode, Vec2};
 use viper::core::game::Input;
 use viper::core::grid::Dir;
 use viper::platform;
@@ -23,10 +24,36 @@ pub fn pause_band() -> f32 {
     touch::pause_band(platform::touch_px_per_dp())
 }
 
+/// Every touch event since the last frame, in order. macroquad's
+/// `touches()` keeps only each finger's latest state, so a finger that
+/// lands and moves within one frame would be measured from where it had
+/// got to, and a quick flick could lose most of its travel.
+#[derive(Default)]
+struct TouchLog(Vec<(u64, Phase, Vec2)>);
+
+impl EventHandler for TouchLog {
+    fn update(&mut self) {}
+    fn draw(&mut self) {}
+
+    fn touch_event(&mut self, phase: TouchPhase, id: u64, x: f32, y: f32) {
+        let phase = match phase {
+            TouchPhase::Started => Phase::Started,
+            TouchPhase::Moved => Phase::Moved,
+            TouchPhase::Ended => Phase::Ended,
+            TouchPhase::Cancelled => Phase::Cancelled,
+        };
+        self.0.push((id, phase, vec2(x, y)));
+    }
+}
+
 /// This frame's keys and gestures.
 pub struct Controls {
     touch: Touch,
     px_per_dp: f32,
+    /// macroquad's id for replaying input events to us, on touch devices
+    /// only: events queue for every subscriber until it reads them.
+    subscriber: Option<usize>,
+    log: TouchLog,
     gestures: Vec<Gesture>,
 }
 
@@ -36,6 +63,8 @@ impl Controls {
         Self {
             touch: Touch::new(px_per_dp),
             px_per_dp,
+            subscriber: platform::is_touch_device().then(register_input_subscriber),
+            log: TouchLog::default(),
             gestures: Vec::new(),
         }
     }
@@ -50,21 +79,13 @@ impl Controls {
     /// while the game shows it.
     pub fn poll(&mut self, pause_button: Option<Rect>) {
         self.gestures.clear();
-        if !platform::is_touch_device() {
+        let Some(subscriber) = self.subscriber else {
             return;
-        }
-        let mut current = touches();
-        current.sort_by_key(|t| t.id);
-        for t in current {
-            let phase = match t.phase {
-                TouchPhase::Started => Phase::Started,
-                TouchPhase::Moved => Phase::Moved,
-                TouchPhase::Ended => Phase::Ended,
-                TouchPhase::Cancelled => Phase::Cancelled,
-                TouchPhase::Stationary => continue,
-            };
+        };
+        repeat_all_miniquad_input(&mut self.log, subscriber);
+        for (id, phase, at) in self.log.0.drain(..) {
             self.gestures
-                .extend(self.touch.feed(t.id, phase, t.position, pause_button));
+                .extend(self.touch.feed(id, phase, at, pause_button));
         }
     }
 
