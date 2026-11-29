@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- Viper launcher icon: the serpent's head stone on marble, in a brick frame.
+     The head is draw_head in src/render.rs. The PNGs in res/ are rendered with
+     rsvg-convert -w SIZE -h SIZE android/icon.svg -o res/mipmap-*/ic_launcher.png
+     at 48, 72, 96, 144 and 192 px for mdpi to xxxhdpi. -->
+<rect x="1" y="1" width="46" height="46" rx="6" fill="#9E3F2B"/>
+<rect x="5" y="5" width="38" height="38" rx="2" fill="#6E6A64"/>
+<rect x="5.45" y="5.45" width="8.60" height="8.60" fill="#D6D8D3"/>
+<rect x="14.95" y="5.45" width="8.60" height="8.60" fill="#CDCFCB"/>
+<rect x="24.45" y="5.45" width="8.60" height="8.60" fill="#DADCD7"/>
+<rect x="33.95" y="5.45" width="8.60" height="8.60" fill="#D2D4CF"/>
+<rect x="5.45" y="14.95" width="8.60" height="8.60" fill="#D0D2CD"/>
+<rect x="14.95" y="14.95" width="8.60" height="8.60" fill="#DCDED9"/>
+<rect x="24.45" y="14.95" width="8.60" height="8.60" fill="#D4D6D1"/>
+<rect x="33.95" y="14.95" width="8.60" height="8.60" fill="#CBCDC8"/>
+<rect x="5.45" y="24.45" width="8.60" height="8.60" fill="#D8DAD5"/>
+<rect x="14.95" y="24.45" width="8.60" height="8.60" fill="#D2D4CF"/>
+<rect x="24.45" y="24.45" width="8.60" height="8.60" fill="#DFE1DB"/>
+<rect x="33.95" y="24.45" width="8.60" height="8.60" fill="#D0D2CD"/>
+<rect x="5.45" y="33.95" width="8.60" height="8.60" fill="#D4D6D1"/>
+<rect x="14.95" y="33.95" width="8.60" height="8.60" fill="#DADCD7"/>
+<rect x="24.45" y="33.95" width="8.60" height="8.60" fill="#CDCFCB"/>
+<rect x="33.95" y="33.95" width="8.60" height="8.60" fill="#D6D8D3"/>
+<polygon points="12.04,18.02 18.94,12.50 27.68,13.42 35.50,19.40 37.34,24.00 35.50,28.60 27.68,34.58 18.94,35.50 12.04,29.98" fill="#323C42" stroke="#26221F" stroke-width="3.22" stroke-linejoin="round" paint-order="stroke"/>
+<line x1="16.18" y1="18.02" x2="26.30" y2="24.00" stroke="#C38A2C" stroke-width="2.07" stroke-linecap="round"/>
+<line x1="16.18" y1="29.98" x2="26.30" y2="24.00" stroke="#C38A2C" stroke-width="2.07" stroke-linecap="round"/>
+<circle cx="29.98" cy="17.79" r="2.30" fill="#C38A2C"/>
+<circle cx="29.98" cy="17.79" r="1.03" fill="#26221F"/>
+<circle cx="29.98" cy="30.21" r="2.30" fill="#C38A2C"/>
+<circle cx="29.98" cy="30.21" r="1.03" fill="#26221F"/>
+</svg>

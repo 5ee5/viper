@@ -19,3 +19,20 @@ lto = "thin"
 
 [dev-dependencies]
 audrey = { version = "0.3", default-features = false, features = ["wav"] }
+
+# Android build with cargo-quad-apk (see README, "Android").
+[package.metadata.android]
+# The app's id on the phone. It can't change once people have installed it.
+package_name = "rust.viper"
+label = "Viper"
+version_code = 1
+# Phones; add "x86_64-linux-android" to run in the emulator.
+build_targets = ["armv7-linux-androideabi", "aarch64-linux-android"]
+res = "android/res"
+icon = "@mipmap/ic_launcher"
+# No status bar over the board.
+fullscreen = true
+
+[package.metadata.android.activity_attributes]
+# Either landscape way up, following the phone's rotation lock.
+"android:screenOrientation" = "userLandscape"
