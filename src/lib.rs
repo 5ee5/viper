@@ -5,5 +5,6 @@
 
 pub mod core;
 pub mod music;
+pub mod platform;
 pub mod save;
 pub mod synth;
