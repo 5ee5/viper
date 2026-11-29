@@ -43,8 +43,9 @@ point order, with the same odds as the C++ foods they replace:
 | 13 | Aureus | gold coin with a rim and bust |
 | 15 | Laurel wreath | green ring of leaves, open at the base |
 
-**Type:** P052 (URW's Palatino), whose capitals come from Roman inscriptions. It
-falls back to Liberation Serif, then the built-in font. Bold is for numbers,
+**Type:** Domitian, an open (OFL) cut of Palatino from URW's Palladio, the same
+design as P052. Its capitals come from Roman inscriptions. It is built into the
+game, so it looks the same on every system, phones included. Bold is for numbers,
 headlines and the chosen menu item. Regular is for labels and key help. The scale is
 18 / 24 / 36 / 48, relative to the cell size. Labels are in sentence case. The only
 capitals are the tiles of the title. The speed level is shown in Roman numerals,

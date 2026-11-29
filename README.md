@@ -54,8 +54,8 @@ cargo run --release
 ```
 
 On Linux you need the OpenGL, X11 and ALSA development libraries (Wayland works as
-a fallback). Text uses P052 from the URW base fonts if it's installed, then Liberation
-Serif, then macroquad's built-in font.
+a fallback). Text uses Domitian, an OFL Palatino that is built into the game (see
+[`assets/fonts/README.md`](assets/fonts/README.md)).
 
 ## Controls
 
