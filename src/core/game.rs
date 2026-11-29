@@ -16,6 +16,10 @@ pub const SPEED_STEP_MS: u32 = 4;
 pub const START: [Pos; 3] = [Pos::new(8, 10), Pos::new(7, 10), Pos::new(6, 10)];
 pub const START_DIR: Dir = Dir::Right;
 
+/// How many pickups lie on the floor at once. The C++ game had one; on a
+/// 48×20 interior that left long stretches of empty travel.
+pub const PICKUPS: usize = 3;
+
 /// Turns pressed faster than the snake steps wait here, at most this many.
 pub const TURN_QUEUE: usize = 2;
 /// A long frame never runs more steps than this; the rest of the backlog is dropped.
@@ -148,7 +152,7 @@ pub struct Game {
     snake: VecDeque<Pos>,
     dir: Dir,
     turns: VecDeque<Dir>,
-    food: Option<Food>,
+    foods: Vec<Food>,
     score: u32,
     best_at_start: u32,
     phase: Phase,
@@ -172,7 +176,7 @@ impl Game {
             snake: VecDeque::new(),
             dir: START_DIR,
             turns: VecDeque::new(),
-            food: None,
+            foods: Vec::new(),
             score: 0,
             best_at_start: best,
             phase: Phase::Playing,
@@ -206,7 +210,8 @@ impl Game {
         self.vacated = None;
         self.laid = START.len() as u64;
         self.stats = Stats::default();
-        self.spawn_food();
+        self.foods.clear();
+        self.refill_food();
     }
 
     pub fn update(&mut self, dt: f64, input: &Input) {
@@ -281,8 +286,8 @@ impl Game {
         }
 
         let (head, wrapped) = self.snake[0].step(self.dir);
-        let eating = self.food.is_some_and(|f| f.pos == head);
-        if self.hits_body(head, !eating) {
+        let eating = self.foods.iter().position(|f| f.pos == head);
+        if self.hits_body(head, eating.is_none()) {
             self.phase = Phase::Dying(DEATH_HOLD);
             self.cause = Some(EndCause::Cracked);
             self.events.push(Event::Died { at: head });
@@ -291,11 +296,15 @@ impl Game {
 
         self.snake.push_front(head);
         self.laid += 1;
-        self.vacated = if eating { None } else { self.snake.pop_back() };
+        self.vacated = if eating.is_some() {
+            None
+        } else {
+            self.snake.pop_back()
+        };
         self.events.push(Event::Stepped { head, wrapped });
 
-        if eating {
-            let food = self.food.take().expect("eating implies food");
+        if let Some(i) = eating {
+            let food = self.foods.swap_remove(i);
             let level_before = self.speed_level();
             let points = food.kind.points();
             self.score += points;
@@ -309,8 +318,10 @@ impl Game {
             if level > level_before {
                 self.events.push(Event::SpeedUp(level));
             }
-            self.spawn_food();
-            if self.food.is_none() {
+            self.refill_food();
+            // Only when no pickup is left and none can be placed is every
+            // interior stone covered.
+            if self.foods.is_empty() {
                 self.phase = Phase::Dying(DEATH_HOLD);
                 self.cause = Some(EndCause::Complete);
                 self.events.push(Event::Completed);
@@ -329,9 +340,18 @@ impl Game {
         self.snake.iter().take(n).any(|&p| p == pos)
     }
 
-    fn spawn_food(&mut self) {
-        let snake = &self.snake;
-        self.food = food::place(&mut self.rng, |p| snake.contains(&p));
+    /// Top the floor back up to [`PICKUPS`], each on a free interior cell
+    /// away from the snake and the other pickups. Stops early if the floor
+    /// is full.
+    fn refill_food(&mut self) {
+        while self.foods.len() < PICKUPS {
+            let (snake, foods) = (&self.snake, &self.foods);
+            let taken = |p: Pos| snake.contains(&p) || foods.iter().any(|f| f.pos == p);
+            match food::place(&mut self.rng, taken) {
+                Some(food) => self.foods.push(food),
+                None => break,
+            }
+        }
     }
 
     pub fn take_events(&mut self) -> Vec<Event> {
@@ -351,8 +371,9 @@ impl Game {
         self.dir
     }
 
-    pub fn food(&self) -> Option<Food> {
-        self.food
+    /// The pickups on the floor, at most [`PICKUPS`].
+    pub fn foods(&self) -> &[Food] {
+        &self.foods
     }
 
     pub fn score(&self) -> u32 {
@@ -425,8 +446,12 @@ mod tests {
     use super::*;
     use crate::core::grid::{HEIGHT, WIDTH};
 
+    /// A Normal game with the floor cleared of pickups, so random ones
+    /// can't get in a test's way. Tests place the ones they need.
     fn game() -> Game {
-        Game::new(Difficulty::Normal, 0, 1)
+        let mut g = Game::new(Difficulty::Normal, 0, 1);
+        g.foods.clear();
+        g
     }
 
     fn input(turns: &[Dir]) -> Input {
@@ -445,7 +470,7 @@ mod tests {
     fn set_snake(g: &mut Game, cells: &[(i32, i32)], dir: Dir) {
         g.snake = cells.iter().map(|&(x, y)| Pos::new(x, y)).collect();
         g.dir = dir;
-        g.food = None;
+        g.foods.clear();
     }
 
     fn head(g: &Game) -> Pos {
@@ -454,15 +479,17 @@ mod tests {
 
     #[test]
     fn starts_like_the_cpp_game() {
-        let g = game();
+        let g = Game::new(Difficulty::Normal, 0, 1);
         let cells: Vec<Pos> = g.snake().iter().copied().collect();
         assert_eq!(cells, START);
         assert_eq!(g.dir(), Dir::Right);
         assert_eq!(g.score(), 0);
         assert!(!g.has_moved());
-        let food = g.food().unwrap();
-        assert!(!food.pos.is_frame());
-        assert!(!START.contains(&food.pos));
+        assert_eq!(g.foods().len(), PICKUPS);
+        for food in g.foods() {
+            assert!(!food.pos.is_frame());
+            assert!(!START.contains(&food.pos));
+        }
     }
 
     #[test]
@@ -510,10 +537,10 @@ mod tests {
     fn delay_uses_score_from_start_of_tick() {
         let mut g = game();
         g.score = 7;
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(9, 10),
             kind: FoodKind::Egg,
-        });
+        }];
         assert_eq!(g.delay_ms(), 120);
         step(&mut g, &[]);
         assert_eq!(g.score(), 8);
@@ -583,10 +610,10 @@ mod tests {
         // If it also eats there, the tail stays put and the head hits it.
         let mut g = game();
         set_snake(&mut g, &cells, Dir::Right);
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(6, 5),
             kind: FoodKind::Egg,
-        });
+        }];
         step(&mut g, &[]);
         assert!(matches!(g.phase(), Phase::Dying(_)));
     }
@@ -594,10 +621,10 @@ mod tests {
     #[test]
     fn eating_grows_by_exactly_one() {
         let mut g = game();
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(9, 10),
             kind: FoodKind::Laurel,
-        });
+        }];
         step(&mut g, &[]);
         assert_eq!(g.snake().len(), 4);
         assert_eq!(g.score(), 15);
@@ -612,9 +639,12 @@ mod tests {
         // 15 points is not yet 16, so no speed-up on Normal.
         assert!(!events.iter().any(|e| matches!(e, Event::SpeedUp(_))));
 
-        let food = g.food().unwrap();
-        assert!(!g.snake().contains(&food.pos));
-        g.food = None;
+        // The eaten pickup is replaced; the floor is back to full.
+        assert_eq!(g.foods().len(), PICKUPS);
+        for food in g.foods() {
+            assert!(!g.snake().contains(&food.pos));
+        }
+        g.foods.clear();
         step(&mut g, &[]);
         assert_eq!(g.snake().len(), 4);
         assert_eq!(g.vacated(), Some(Pos::new(6, 10)));
@@ -623,7 +653,7 @@ mod tests {
     #[test]
     fn stone_ids_move_with_the_body() {
         let mut g = game();
-        g.food = None;
+        g.foods.clear();
         let before: Vec<(Pos, u64)> = (0..3).map(|i| (g.snake()[i], g.stone_id(i))).collect();
         step(&mut g, &[]);
         // Each surviving segment keeps its id one place further back.
@@ -637,10 +667,10 @@ mod tests {
     fn crossing_a_multiple_of_8_reports_the_speed_up() {
         let mut g = game();
         g.score = 10;
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(9, 10),
             kind: FoodKind::Fish,
-        });
+        }];
         step(&mut g, &[]);
         assert!(g.take_events().contains(&Event::SpeedUp(2)));
     }
@@ -752,10 +782,10 @@ mod tests {
     #[test]
     fn restart_keeps_difficulty_and_resets_stats() {
         let mut g = Game::new(Difficulty::Hard, 40, 5);
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(8, 9),
             kind: FoodKind::Aureus,
-        });
+        }];
         step(&mut g, &[Dir::Up, Dir::Left]);
         assert_eq!(g.score(), 13);
         g.restart(50);
@@ -774,17 +804,17 @@ mod tests {
     #[test]
     fn best_counts_this_run_and_new_best_is_strict() {
         let mut g = Game::new(Difficulty::Normal, 15, 1);
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(9, 10),
             kind: FoodKind::Laurel,
-        });
+        }];
         step(&mut g, &[]);
         assert_eq!(g.best(), 15);
         assert!(!g.is_new_best());
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(10, 10),
             kind: FoodKind::Egg,
-        });
+        }];
         step(&mut g, &[]);
         assert_eq!(g.best(), 16);
         assert!(g.is_new_best());
@@ -793,19 +823,83 @@ mod tests {
     #[test]
     fn stats_track_finds_and_time() {
         let mut g = game();
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(9, 10),
             kind: FoodKind::Fig,
-        });
+        }];
         step(&mut g, &[]);
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: Pos::new(10, 10),
             kind: FoodKind::Egg,
-        });
+        }];
         step(&mut g, &[]);
         assert_eq!(g.stats().total_eaten(), 2);
         assert_eq!(g.stats().best_find(), Some(FoodKind::Fig));
         assert!((g.stats().time - 0.24).abs() < 1e-9);
+    }
+
+    #[test]
+    fn pickups_never_share_a_cell_or_sit_on_the_snake() {
+        let mut g = Game::new(Difficulty::Normal, 0, 9);
+        for _ in 0..500 {
+            // Put a pickup right ahead and eat it.
+            let (ahead, _) = g.snake()[0].step(g.dir());
+            g.foods.retain(|f| f.pos != ahead);
+            g.foods.push(Food {
+                pos: ahead,
+                kind: FoodKind::Egg,
+            });
+            step(&mut g, &[]);
+            if g.phase() != Phase::Playing {
+                break;
+            }
+            let foods = g.foods();
+            assert_eq!(foods.len(), PICKUPS);
+            for (i, a) in foods.iter().enumerate() {
+                assert!(!a.pos.is_frame());
+                assert!(!g.snake().contains(&a.pos));
+                assert!(foods[i + 1..].iter().all(|b| b.pos != a.pos));
+            }
+        }
+    }
+
+    #[test]
+    fn a_full_floor_keeps_the_pickups_already_down() {
+        // Two free cells: one pickup is eaten, the other stays, and the run
+        // goes on because there is still something to eat.
+        let mut g = game();
+        let (a, b) = (Pos::new(48, 20), Pos::new(1, 1));
+        let head = Pos::new(47, 20);
+        let mut cells = vec![head];
+        for y in 1..HEIGHT - 1 {
+            for x in 1..WIDTH - 1 {
+                let p = Pos::new(x, y);
+                if p != a && p != b && p != head {
+                    cells.push(p);
+                }
+            }
+        }
+        g.snake = cells.into_iter().collect();
+        g.dir = Dir::Right;
+        g.foods = vec![
+            Food {
+                pos: a,
+                kind: FoodKind::Egg,
+            },
+            Food {
+                pos: b,
+                kind: FoodKind::Fig,
+            },
+        ];
+        step(&mut g, &[]);
+        assert_eq!(
+            g.foods(),
+            [Food {
+                pos: b,
+                kind: FoodKind::Fig
+            }]
+        );
+        assert_eq!(g.phase(), Phase::Playing);
     }
 
     #[test]
@@ -824,12 +918,12 @@ mod tests {
         }
         g.snake = cells.into_iter().collect();
         g.dir = Dir::Right;
-        g.food = Some(Food {
+        g.foods = vec![Food {
             pos: last,
             kind: FoodKind::Egg,
-        });
+        }];
         step(&mut g, &[]);
-        assert_eq!(g.food(), None);
+        assert!(g.foods().is_empty());
         assert_eq!(g.end_cause(), Some(EndCause::Complete));
         assert!(matches!(g.phase(), Phase::Dying(_)));
         assert!(g.take_events().contains(&Event::Completed));
