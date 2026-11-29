@@ -23,6 +23,11 @@ window, GPU-drawn graphics and tighter controls.
   pitched higher for richer finds on a D Dorian scale. Turns tap the stone, a
   speed-up shakes a sistrum, and a laurel wreath gets a buccina call. Death cracks
   the floor over a frame drum, and the results plaque thuds down.
+- Music, also synthesized: an original dance in D Dorian for lyre, aulos, frame
+  drum and sistrum. It starts on the lyre alone. The aulos tune joins at speed II,
+  the drum at IV and the sistrum at VII. It drops back to the lyre when paused or
+  after a run. Each 24-second loop ends on a breath, and the loop point sits inside
+  that rest, so macroquad's looping glitch falls on silence.
 - `VIPER_REDUCED_MOTION=1` turns off the shake, slides and the title animation.
 - Resizable window.
 
@@ -61,6 +66,7 @@ Serif, then macroquad's built-in font.
 | Enter or Esc | Back to the menu after a run |
 | Q | Quit (menu, pause, results) |
 | M | Sound on and off |
+| N | Music on and off |
 
 ## Best score
 
@@ -83,7 +89,11 @@ file is moved to `highscore.bad` rather than overwritten.
 - `src/fx.rs`: event-driven effects (chips, popups, crack, shake, speed flash).
 - `src/synth.rs`: sound-effect synthesis and WAV encoding (pure, tested). To listen
   to every effect: `SFX_DUMP_DIR=/tmp/viper cargo test dump_wavs -- --ignored`.
-- `src/audio.rs`: plays sounds in answer to game events; the only audio user.
+- `src/music.rs`: the music stems, their loop seam and the mix for each mood
+  (pure, tested). `SFX_DUMP_DIR=/tmp/viper cargo test dump_music -- --ignored`
+  writes the stems and a full mix.
+- `src/audio.rs`: plays sounds in answer to game events and fades the music stems;
+  the only audio user.
 - `src/main.rs`: window, screen flow and wiring.
 - `docs/DESIGN.md`: the visual design: tokens, type, layout and principles.
 

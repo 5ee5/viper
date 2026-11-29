@@ -158,15 +158,15 @@ fn index(t: f32) -> usize {
 }
 
 /// A small xorshift noise source, so every sound renders the same each run.
-struct Noise(u32);
+pub(crate) struct Noise(u32);
 
 impl Noise {
-    fn new(seed: u32) -> Self {
+    pub(crate) fn new(seed: u32) -> Self {
         Self(seed.wrapping_mul(0x9E37_79B9) | 1)
     }
 
     /// White noise in -1..1.
-    fn next(&mut self) -> f32 {
+    pub(crate) fn next(&mut self) -> f32 {
         let mut x = self.0;
         x ^= x << 13;
         x ^= x >> 17;
@@ -177,14 +177,22 @@ impl Noise {
 }
 
 /// One-pole low-pass coefficient for a cutoff in Hz.
-fn lp_coef(hz: f32) -> f32 {
+pub(crate) fn lp_coef(hz: f32) -> f32 {
     1.0 - (-std::f32::consts::TAU * hz / RATE as f32).exp()
 }
 
 /// A Karplus–Strong plucked string mixed into `out` from `start` seconds.
 /// `decay` is the time to fall by 60 dB; `bright` (0..1) is how much of
 /// the pick's noise stays unfiltered.
-fn pluck(out: &mut [f32], start: f32, freq: f32, decay: f32, bright: f32, vol: f32, seed: u32) {
+pub(crate) fn pluck(
+    out: &mut [f32],
+    start: f32,
+    freq: f32,
+    decay: f32,
+    bright: f32,
+    vol: f32,
+    seed: u32,
+) {
     let period = (RATE as f32 / freq).round().max(2.0) as usize;
     let mut noise = Noise::new(seed);
     let mut ring: Vec<f32> = Vec::with_capacity(period);
@@ -198,7 +206,9 @@ fn pluck(out: &mut [f32], start: f32, freq: f32, decay: f32, bright: f32, vol: f
     let g = 0.001_f32.powf(1.0 / (freq * decay));
     let from = index(start);
     let attack = index(0.002).max(1);
-    for (i, slot) in out.iter_mut().skip(from).enumerate() {
+    // Past 1.7 × the 60 dB time the string is below -100 dB; stop there.
+    let ring_out = index(decay * 1.7);
+    for (i, slot) in out.iter_mut().skip(from).take(ring_out).enumerate() {
         let k = i % period;
         let y = ring[k];
         let next = ring[(k + 1) % period];
@@ -210,7 +220,7 @@ fn pluck(out: &mut [f32], start: f32, freq: f32, decay: f32, bright: f32, vol: f
 
 /// A pitched thump: a sine gliding from `f0` to `f1` with an exponential
 /// decay, for drums and stone weight.
-fn thump(out: &mut [f32], start: f32, f0: f32, f1: f32, decay: f32, vol: f32) {
+pub(crate) fn thump(out: &mut [f32], start: f32, f0: f32, f1: f32, decay: f32, vol: f32) {
     let from = index(start);
     let mut phase = 0.0f32;
     for (i, slot) in out.iter_mut().skip(from).enumerate() {
@@ -218,12 +228,15 @@ fn thump(out: &mut [f32], start: f32, f0: f32, f1: f32, decay: f32, vol: f32) {
         let f = f1 + (f0 - f1) * (-t / (decay * 0.5)).exp();
         phase += std::f32::consts::TAU * f / RATE as f32;
         let env = (-t * 6.9 / decay).exp() * (t / 0.002).min(1.0);
+        if t > 0.01 && env < 1e-5 {
+            break;
+        }
         *slot += phase.sin() * env * vol;
     }
 }
 
 /// Band-limited noise (a low-pass then a high-pass) with a fast decay.
-fn noise_burst(
+pub(crate) fn noise_burst(
     out: &mut [f32],
     start: f32,
     decay: f32,
@@ -275,7 +288,7 @@ fn brass(out: &mut [f32], start: f32, freq: f32, dur: f32, vol: f32) {
 
 /// One shake of a sistrum: loose metal discs, so a cluster of inharmonic
 /// partials plus bright noise, all dying away fast.
-fn metal(out: &mut [f32], start: f32, vol: f32, seed: u32) {
+pub(crate) fn metal(out: &mut [f32], start: f32, vol: f32, seed: u32) {
     const PARTIALS: [f32; 5] = [3_150.0, 4_270.0, 5_530.0, 6_810.0, 8_090.0];
     let from = index(start);
     for (p, f) in PARTIALS.iter().enumerate() {
