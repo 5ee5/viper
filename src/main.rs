@@ -15,6 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use macroquad::miniquad::conf::{LinuxBackend, Platform};
 use macroquad::prelude::*;
 use viper::core::game::{Difficulty, Event, Game, Phase};
+use viper::music::Mood;
 use viper::save;
 use viper::synth::Sfx;
 
@@ -149,6 +150,19 @@ impl App {
         events
     }
 
+    fn mood(&self) -> Mood {
+        match &self.screen {
+            Screen::Menu { .. } => Mood::Menu,
+            Screen::Play(game) => match game.phase() {
+                Phase::Playing => Mood::Playing {
+                    speed_level: game.speed_level(),
+                },
+                Phase::Paused => Mood::Paused,
+                Phase::Dying(_) | Phase::Over => Mood::Over,
+            },
+        }
+    }
+
     /// Save the current run's score if it beats the saved best.
     fn save_best(&mut self) {
         if let Screen::Play(game) = &self.screen {
@@ -181,12 +195,16 @@ async fn main() {
         if is_key_pressed(KeyCode::M) {
             audio.toggle_mute();
         }
+        if is_key_pressed(KeyCode::N) {
+            audio.toggle_music();
+        }
         let events = app.update(dt);
         renderer.handle(&events);
         audio.handle(&events);
         for cue in app.cues.drain(..) {
             audio.play(cue);
         }
+        audio.update_music(dt as f32, app.mood());
 
         if app.quit || is_quit_requested() {
             app.save_best();
