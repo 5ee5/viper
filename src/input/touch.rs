@@ -9,13 +9,14 @@
 use macroquad::math::{Rect, Vec2};
 use viper::core::grid::Dir;
 
-/// How far a finger travels, in dp, before it is a swipe. About 1/7 inch:
-/// short enough to chain a quick turn in one drag, long enough that a
-/// thumb resting on the glass doesn't turn.
-pub const SWIPE_DP: f32 = 24.0;
+/// How far a finger travels, in dp, before it is a swipe. About 1/11 inch
+/// (2 mm): a flick turns at once and turns chain quickly in one drag, yet
+/// a thumb resting on the glass doesn't turn. 24 dp felt sluggish on a
+/// Galaxy A54.
+pub const SWIPE_DP: f32 = 14.0;
 /// A touch that never swiped and ends within this many dp of where it
 /// began is a tap. Between this and `SWIPE_DP` it does nothing.
-pub const TAP_SLOP_DP: f32 = 12.0;
+pub const TAP_SLOP_DP: f32 = 8.0;
 /// The pause button's side in dp. 48 dp is Android's minimum touch target.
 pub const PAUSE_BUTTON_DP: f32 = 48.0;
 /// The gap between the pause button and the screen's top-right corner, in
@@ -165,7 +166,7 @@ mod tests {
     /// The screen size the tests use, in touch pixels: a 20:9 phone.
     const SCREEN: Vec2 = vec2(2400.0, 1080.0);
 
-    /// A phone at density 2.5, so a swipe is 60 px and the tap slop 30 px.
+    /// A phone at density 2.5, so a swipe is 35 px and the tap slop 20 px.
     const DENSITY: f32 = 2.5;
 
     /// Feed one finger's path: down at the first point, moves through the
@@ -193,10 +194,10 @@ mod tests {
     fn a_swipe_in_each_direction() {
         let o = vec2(1000.0, 500.0);
         let cases = [
-            (vec2(80.0, 0.0), Dir::Right),
-            (vec2(-80.0, 0.0), Dir::Left),
-            (vec2(0.0, 80.0), Dir::Down),
-            (vec2(0.0, -80.0), Dir::Up),
+            (vec2(60.0, 0.0), Dir::Right),
+            (vec2(-60.0, 0.0), Dir::Left),
+            (vec2(0.0, 60.0), Dir::Down),
+            (vec2(0.0, -60.0), Dir::Up),
         ];
         for (d, dir) in cases {
             assert_eq!(swipes(&[o, o + d / 2.0, o + d]), [Gesture::Swipe(dir)]);
@@ -218,8 +219,8 @@ mod tests {
     #[test]
     fn the_threshold_scales_with_density() {
         let o = vec2(1000.0, 500.0);
-        let path = [o, o + vec2(40.0, 0.0)];
-        // 40 px is 40 dp at density 1 but only 16 dp at density 2.5.
+        let path = [o, o + vec2(30.0, 0.0)];
+        // 30 px is 30 dp at density 1 but only 12 dp at density 2.5.
         assert_eq!(
             drag(&mut Touch::new(1.0), &path, None),
             [Gesture::Swipe(Dir::Right)]
@@ -230,8 +231,8 @@ mod tests {
     #[test]
     fn a_too_short_movement_is_ignored() {
         let o = vec2(1000.0, 500.0);
-        // Past the tap slop (30 px) but short of a swipe (60 px).
-        assert_eq!(swipes(&[o, o + vec2(25.0, 0.0), o + vec2(45.0, 0.0)]), []);
+        // Past the tap slop (20 px) but short of a swipe (35 px).
+        assert_eq!(swipes(&[o, o + vec2(15.0, 0.0), o + vec2(28.0, 0.0)]), []);
     }
 
     #[test]
