@@ -34,6 +34,8 @@ fn window_conf() -> Conf {
         window_resizable: true,
         platform: Platform {
             linux_backend: LinuxBackend::X11WithWaylandFallback,
+            // Matches linux/viper.desktop, so the taskbar shows its icon.
+            linux_wm_class: "viper",
             ..Default::default()
         },
         ..Default::default()

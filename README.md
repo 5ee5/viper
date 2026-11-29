@@ -60,6 +60,11 @@ On Linux you need the OpenGL, X11 and ALSA development libraries (Wayland works 
 a fallback). Text uses Domitian, an OFL Palatino that is built into the game (see
 [`assets/fonts/README.md`](assets/fonts/README.md)).
 
+To put Viper in your Linux program list, run `./linux/install.sh`. It builds the
+game into `~/.local/bin/viper` and adds its icon and a menu entry for your user, no
+root needed. Run it again after pulling to update, or with `--uninstall` to remove
+it. Your best score stays either way.
+
 ## Android
 
 Viper builds into an APK with [cargo-quad-apk](https://github.com/not-fl3/cargo-quad-apk).
@@ -171,6 +176,7 @@ storage.
   the only audio user.
 - `src/main.rs`: window, screen flow and wiring.
 - `assets/fonts/`: the bundled Domitian font and its license.
+- `linux/`: the menu entry (`viper.desktop`) and `install.sh`.
 - `android/`: the launcher icon (`icon.svg`, rendered into `res/`), the build
   image (`Dockerfile`) and `build-apk.sh`.
 - `docs/DESIGN.md`: the visual design: tokens, type, layout and principles.
