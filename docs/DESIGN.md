@@ -3,7 +3,7 @@
 ## Brief
 Subject: a snake that grows as it eats, crossing a board that wraps at the edges.
 Audience: one desktop player. The design's main job is to keep the head, the
-direction it's heading, the body and the three pickups readable at a glance, at about
+direction it's heading, the body and the five pickups readable at a glance, at about
 20 px a cell. Everything else stays secondary.
 
 The look comes from the subject's own grid: **a Roman floor mosaic**. Every cell
