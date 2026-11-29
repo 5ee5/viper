@@ -12,7 +12,7 @@ window, GPU-drawn graphics and tighter controls.
 - A 50×22 board whose outer frame band wraps you to the far side. Food only appears
   inside the frame.
 - Eight pickups, each its own shape: egg, fig, grapes, pomegranate, fish, amphora,
-  gold aureus and laurel wreath, worth 1 to 15 points. Three lie on the floor at
+  gold aureus and laurel wreath, worth 1 to 15 points. Five lie on the floor at
   once, each rolled with the same odds as the C++ foods.
 - Easy, Normal and Hard start at 150, 120 and 95 ms per step. Every 8 points takes
   4 ms off, down to 55 ms. The speed level from 1 to 10 uses the C++ formula.
@@ -40,7 +40,7 @@ window, GPU-drawn graphics and tighter controls.
 - Turns pressed faster than the snake moves wait in a two-turn queue. Each turn is
   checked against the one before it, so a quick Up-then-Left can't fold the snake
   back onto its neck.
-- Three pickups are down at once instead of one, so a big board isn't mostly empty
+- Five pickups are down at once instead of one, so a big board isn't mostly empty
   travel. Each eaten pickup is replaced straight away.
 - P or Esc pauses. Q quits from the menu, the pause screen and the results.
 - Death holds for a moment so you can see what happened.
