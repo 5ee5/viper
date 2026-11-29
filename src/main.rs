@@ -20,6 +20,7 @@ use viper::save;
 use viper::synth::Sfx;
 
 use audio::Audio;
+use input::Controls;
 use render::{Fonts, Renderer};
 
 fn window_conf() -> Conf {
@@ -54,6 +55,7 @@ struct App {
     best_path: Option<PathBuf>,
     seed: u64,
     quit: bool,
+    controls: Controls,
     /// Sounds for things the core doesn't see, like menu moves.
     cues: Vec<Sfx>,
 }
@@ -72,6 +74,7 @@ impl App {
             best_path,
             seed,
             quit: false,
+            controls: Controls::new(),
             cues: Vec::new(),
         }
     }
@@ -89,18 +92,26 @@ impl App {
         let mut to_menu = false;
         let mut events = Vec::new();
 
+        let pause_button = match &self.screen {
+            Screen::Play(game) if matches!(game.phase(), Phase::Playing | Phase::Paused) => {
+                self.controls.pause_button()
+            }
+            _ => None,
+        };
+        self.controls.poll(pause_button);
+
         match &mut self.screen {
             Screen::Menu { selected } => {
                 let n = Difficulty::ALL.len();
-                if input::menu_up() {
+                if self.controls.menu_up() {
                     *selected = (*selected + n - 1) % n;
                     self.cues.push(Sfx::Tick);
                 }
-                if input::menu_down() {
+                if self.controls.menu_down() {
                     *selected = (*selected + 1) % n;
                     self.cues.push(Sfx::Tick);
                 }
-                if input::confirm() {
+                if self.controls.confirm() {
                     start = Some(Difficulty::ALL[*selected]);
                     self.cues.push(Sfx::Start);
                 } else if is_key_pressed(KeyCode::Q) {
@@ -109,9 +120,12 @@ impl App {
             }
             Screen::Play(game) => match game.phase() {
                 Phase::Over => {
-                    if is_key_pressed(KeyCode::R) {
+                    // On touch, a tap plays again and back goes to the menu.
+                    if is_key_pressed(KeyCode::R) || self.controls.tapped() {
                         game.restart(self.best);
-                    } else if input::pressed(&[KeyCode::Enter, KeyCode::KpEnter, KeyCode::Escape]) {
+                    } else if input::pressed(&[KeyCode::Enter, KeyCode::KpEnter, KeyCode::Escape])
+                        || self.controls.back()
+                    {
                         to_menu = true;
                         self.cues.push(Sfx::Tick);
                     } else if is_key_pressed(KeyCode::Q) {
@@ -120,8 +134,13 @@ impl App {
                     events = game.take_events();
                 }
                 Phase::Paused if is_key_pressed(KeyCode::Q) => self.quit = true,
-                _ => {
-                    game.update(dt, &input::game_input());
+                phase => {
+                    let mut input = self.controls.game_input();
+                    // A tap anywhere carries on from the pause screen.
+                    if phase == Phase::Paused && self.controls.tapped() {
+                        input.toggle_pause = true;
+                    }
+                    game.update(dt, &input);
                     events = game.take_events();
                 }
             },
@@ -187,7 +206,8 @@ async fn main() {
     prevent_quit();
     let mut app = App::new();
     let reduced_motion = std::env::var("VIPER_REDUCED_MOTION").is_ok_and(|v| v == "1");
-    let mut renderer = Renderer::new(Fonts::load(), reduced_motion);
+    let touch = viper::platform::is_touch_device();
+    let mut renderer = Renderer::new(Fonts::load(), reduced_motion, touch);
     let mut audio = Audio::load().await;
 
     loop {
@@ -211,7 +231,8 @@ async fn main() {
             break;
         }
 
-        renderer.draw(&app.screen, app.best, audio.muted(), dt);
+        let pause_button = app.controls.pause_button();
+        renderer.draw(&app.screen, app.best, audio.muted(), pause_button, dt);
         next_frame().await;
     }
 }
