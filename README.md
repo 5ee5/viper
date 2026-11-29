@@ -19,6 +19,10 @@ window, GPU-drawn graphics and tighter controls.
 - Pause, play again in the same mode, and a best score that survives restarts.
 - On launch, the title is laid tile by tile. Eating knocks chips out of the floor,
   and death cracks it. Results are carved on a stone plaque.
+- Sound effects are synthesized in code, with no audio files. Eating plucks a lyre,
+  pitched higher for richer finds on a D Dorian scale. Turns tap the stone, a
+  speed-up shakes a sistrum, and a laurel wreath gets a buccina call. Death cracks
+  the floor over a frame drum, and the results plaque thuds down.
 - `VIPER_REDUCED_MOTION=1` turns off the shake, slides and the title animation.
 - Resizable window.
 
@@ -42,8 +46,8 @@ window, GPU-drawn graphics and tighter controls.
 cargo run --release
 ```
 
-On Linux you need the OpenGL and X11 development libraries (Wayland works as a
-fallback). Text uses P052 from the URW base fonts if it's installed, then Liberation
+On Linux you need the OpenGL, X11 and ALSA development libraries (Wayland works as
+a fallback). Text uses P052 from the URW base fonts if it's installed, then Liberation
 Serif, then macroquad's built-in font.
 
 ## Controls
@@ -56,6 +60,7 @@ Serif, then macroquad's built-in font.
 | R | Play again after a run |
 | Enter or Esc | Back to the menu after a run |
 | Q | Quit (menu, pause, results) |
+| M | Sound on and off |
 
 ## Best score
 
@@ -76,6 +81,9 @@ file is moved to `highscore.bad` rather than overwritten.
   panel, serpent, strip, menu and results plaque.
 - `src/pickups.rs`: the eight pickup drawings.
 - `src/fx.rs`: event-driven effects (chips, popups, crack, shake, speed flash).
+- `src/synth.rs`: sound-effect synthesis and WAV encoding (pure, tested). To listen
+  to every effect: `SFX_DUMP_DIR=/tmp/viper cargo test dump_wavs -- --ignored`.
+- `src/audio.rs`: plays sounds in answer to game events; the only audio user.
 - `src/main.rs`: window, screen flow and wiring.
 - `docs/DESIGN.md`: the visual design: tokens, type, layout and principles.
 

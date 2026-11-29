@@ -3,6 +3,7 @@
 //! This file owns the window, the screen flow (menu, play, results) and the
 //! wiring between the headless core and the input, drawing and saving.
 
+mod audio;
 mod fx;
 mod input;
 mod pickups;
@@ -15,7 +16,9 @@ use macroquad::miniquad::conf::{LinuxBackend, Platform};
 use macroquad::prelude::*;
 use viper::core::game::{Difficulty, Event, Game, Phase};
 use viper::save;
+use viper::synth::Sfx;
 
+use audio::Audio;
 use render::{Fonts, Renderer};
 
 fn window_conf() -> Conf {
@@ -50,6 +53,8 @@ struct App {
     best_path: Option<PathBuf>,
     seed: u64,
     quit: bool,
+    /// Sounds for things the core doesn't see, like menu moves.
+    cues: Vec<Sfx>,
 }
 
 impl App {
@@ -66,6 +71,7 @@ impl App {
             best_path,
             seed,
             quit: false,
+            cues: Vec::new(),
         }
     }
 
@@ -87,12 +93,15 @@ impl App {
                 let n = Difficulty::ALL.len();
                 if input::menu_up() {
                     *selected = (*selected + n - 1) % n;
+                    self.cues.push(Sfx::Tick);
                 }
                 if input::menu_down() {
                     *selected = (*selected + 1) % n;
+                    self.cues.push(Sfx::Tick);
                 }
                 if input::confirm() {
                     start = Some(Difficulty::ALL[*selected]);
+                    self.cues.push(Sfx::Start);
                 } else if is_key_pressed(KeyCode::Q) {
                     self.quit = true;
                 }
@@ -103,6 +112,7 @@ impl App {
                         game.restart(self.best);
                     } else if input::pressed(&[KeyCode::Enter, KeyCode::KpEnter, KeyCode::Escape]) {
                         to_menu = true;
+                        self.cues.push(Sfx::Tick);
                     } else if is_key_pressed(KeyCode::Q) {
                         self.quit = true;
                     }
@@ -164,18 +174,26 @@ async fn main() {
     let mut app = App::new();
     let reduced_motion = std::env::var("VIPER_REDUCED_MOTION").is_ok_and(|v| v == "1");
     let mut renderer = Renderer::new(Fonts::load(), reduced_motion);
+    let mut audio = Audio::load().await;
 
     loop {
         let dt = f64::from(get_frame_time().min(0.05));
+        if is_key_pressed(KeyCode::M) {
+            audio.toggle_mute();
+        }
         let events = app.update(dt);
         renderer.handle(&events);
+        audio.handle(&events);
+        for cue in app.cues.drain(..) {
+            audio.play(cue);
+        }
 
         if app.quit || is_quit_requested() {
             app.save_best();
             break;
         }
 
-        renderer.draw(&app.screen, app.best, dt);
+        renderer.draw(&app.screen, app.best, audio.muted(), dt);
         next_frame().await;
     }
 }
