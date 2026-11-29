@@ -100,8 +100,8 @@ is left-aligned on the floor.
   drawing), time and mode. A new best is picked out in gilt, as the letters of a
   dedication were.
 - **Plain copy.** "The floor cracked", "Floor complete", "Press R to play again".
-- `VIPER_REDUCED_MOTION=1` turns off the shake, the head and tail slides, the title
-  ripple and the slab's rise.
+- Reduced motion (a menu switch, or `VIPER_REDUCED_MOTION=1`) turns off the shake,
+  the head and tail slides, the title ripple and the slab's rise.
 
 ## Sound
 The sound comes from the same courtyard. Everything is synthesized in code.

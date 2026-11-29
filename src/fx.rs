@@ -74,6 +74,10 @@ impl Fx {
         }
     }
 
+    pub fn set_reduced_motion(&mut self, on: bool) {
+        self.reduced_motion = on;
+    }
+
     fn rand(&mut self) -> f32 {
         // xorshift32
         let mut x = self.rng;

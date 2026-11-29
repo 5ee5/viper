@@ -13,7 +13,7 @@ use viper::core::grid::{Dir, Pos, HEIGHT, WIDTH};
 
 use crate::fx::Fx;
 use crate::pickups;
-use crate::Screen;
+use crate::{Screen, MOTION_ITEM};
 
 // Tokens (docs/DESIGN.md).
 /// The floor around the panel; carved text sits on it.
@@ -226,6 +226,11 @@ impl Renderer {
             title_clock: 0.0,
             results_clock: 0.0,
         }
+    }
+
+    pub fn set_reduced_motion(&mut self, on: bool) {
+        self.reduced_motion = on;
+        self.fx.set_reduced_motion(on);
     }
 
     pub fn handle(&mut self, events: &[Event]) {
@@ -459,6 +464,24 @@ impl Renderer {
                 );
             }
             y += c * 2.0;
+        }
+
+        // The one setting, smaller, under the modes.
+        let chosen = selected == MOTION_ITEM;
+        let color = if chosen { INK } else { shade(SLATE, 1.25) };
+        let label = if self.reduced_motion {
+            "Reduced motion: on"
+        } else {
+            "Reduced motion: off"
+        };
+        let w = self.measure(label, ty.t24, chosen);
+        self.text(label, cx - w / 2.0, y, ty.t24, with_alpha(color, a), chosen);
+        if chosen && a > 0.5 {
+            draw_head(
+                vec2(cx - w / 2.0 - c * 1.4, y - ty.t24 * 0.33),
+                Dir::Right,
+                c,
+            );
         }
 
         let help_y = l.bottom() + c * 1.6;
