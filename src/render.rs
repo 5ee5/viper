@@ -210,6 +210,8 @@ pub struct Renderer {
     fonts: Fonts,
     fx: Fx,
     reduced_motion: bool,
+    /// Touch help instead of key help.
+    touch: bool,
     /// Seconds spent on the menu, for the title ripple (played once).
     title_clock: f32,
     /// Seconds since the results slab appeared.
@@ -225,11 +227,12 @@ const MENU_FADE: f32 = 0.35;
 const SLAB_RISE: f32 = 0.4;
 
 impl Renderer {
-    pub fn new(fonts: Fonts, reduced_motion: bool) -> Self {
+    pub fn new(fonts: Fonts, reduced_motion: bool, touch: bool) -> Self {
         Self {
             fonts,
             fx: Fx::new(reduced_motion),
             reduced_motion,
+            touch,
             title_clock: 0.0,
             results_clock: 0.0,
         }
@@ -241,7 +244,16 @@ impl Renderer {
         }
     }
 
-    pub fn draw(&mut self, screen: &Screen, best: u32, muted: bool, dt: f64) {
+    /// Draw a frame. `pause_button` is where the touch pause button goes;
+    /// it shows only while playing or paused.
+    pub fn draw(
+        &mut self,
+        screen: &Screen,
+        best: u32,
+        muted: bool,
+        pause_button: Option<Rect>,
+        dt: f64,
+    ) {
         clear_background(FLOOR);
         self.fx.update(dt as f32);
         let still = Layout::compute(Vec2::ZERO);
@@ -272,6 +284,10 @@ impl Renderer {
                         self.draw_results(&still, game);
                     }
                     _ => self.results_clock = 0.0,
+                }
+                let paused = game.phase() == Phase::Paused;
+                if let (Some(r), Phase::Playing | Phase::Paused) = (pause_button, game.phase()) {
+                    draw_pause_button(r, paused);
                 }
             }
         }
@@ -465,7 +481,11 @@ impl Renderer {
             with_alpha(CARRARA, a),
             true,
         );
-        let keys = "Up and down to choose, Enter or Space to start, Q to quit";
+        let keys = if self.touch {
+            "Swipe up or down to choose, tap to start"
+        } else {
+            "Up and down to choose, Enter or Space to start, Q to quit"
+        };
         let w = self.measure(keys, ty.t18, false);
         self.carved(
             keys,
@@ -489,7 +509,11 @@ impl Renderer {
         );
         let c = l.center();
         self.centered("Paused", c.x, c.y, l.ty.t48, CARRARA, true);
-        let help = "P or Esc to carry on, Q to quit";
+        let help = if self.touch {
+            "Tap to carry on"
+        } else {
+            "P or Esc to carry on, Q to quit"
+        };
         self.centered(help, c.x, c.y + l.cell * 1.6, l.ty.t18, CARRARA, false);
     }
 
@@ -567,9 +591,16 @@ impl Renderer {
         }
 
         y += c * 2.0;
-        self.centered("Press R to play again", cx, y, ty.t24, ink, true);
+        let (again, help) = if self.touch {
+            ("Tap to play again", "Back for the menu")
+        } else {
+            (
+                "Press R to play again",
+                "Enter or Esc for the menu, Q to quit",
+            )
+        };
+        self.centered(again, cx, y, ty.t24, ink, true);
         y += c * 1.1;
-        let help = "Enter or Esc for the menu, Q to quit";
         self.centered(help, cx, y, ty.t18, with_alpha(SLATE, a), false);
     }
 }
@@ -747,6 +778,34 @@ pub fn draw_head(center: Vec2, dir: Dir, cell: f32) {
         let eye = at(0.26, v);
         draw_circle(eye.x, eye.y, cell * 0.1, OCHRE);
         draw_circle(eye.x, eye.y, cell * 0.045, INK);
+    }
+}
+
+/// The touch pause button: a marble stone with an ink edge, carrying two
+/// slate bars, or a slate arrow to carry on while paused.
+fn draw_pause_button(r: Rect, paused: bool) {
+    let edge = (r.w * 0.04).max(1.0);
+    draw_rectangle(
+        r.x - edge,
+        r.y - edge,
+        r.w + edge * 2.0,
+        r.h + edge * 2.0,
+        INK,
+    );
+    tessera(r.x, r.y, r.w, r.h, CARRARA);
+    let c = r.center();
+    let s = r.w * 0.22;
+    if paused {
+        draw_triangle(
+            c + vec2(-s * 0.8, -s),
+            c + vec2(-s * 0.8, s),
+            c + vec2(s, 0.0),
+            SLATE,
+        );
+    } else {
+        for dx in [-0.6, 0.25] {
+            draw_rectangle(c.x + dx * s, c.y - s, s * 0.35, s * 2.0, SLATE);
+        }
     }
 }
 
