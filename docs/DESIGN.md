@@ -43,8 +43,9 @@ point order, with the same odds as the C++ foods they replace:
 | 13 | Aureus | gold coin with a rim and bust |
 | 15 | Laurel wreath | green ring of leaves, open at the base |
 
-**Type:** P052 (URW's Palatino), whose capitals come from Roman inscriptions. It
-falls back to Liberation Serif, then the built-in font. Bold is for numbers,
+**Type:** Domitian, an open (OFL) cut of Palatino from URW's Palladio, the same
+design as P052. Its capitals come from Roman inscriptions. It is built into the
+game, so it looks the same on every system, phones included. Bold is for numbers,
 headlines and the chosen menu item. Regular is for labels and key help. The scale is
 18 / 24 / 36 / 48, relative to the cell size. Labels are in sentence case. The only
 capitals are the tiles of the title. The speed level is shown in Roman numerals,
@@ -57,6 +58,15 @@ under a "Points" label, the eight pickups sit in one row, each with its value. T
 drawings name the pickups, so the legend doesn't spell them out. (Spelled out,
 "Laurel wreath 15" alone was wider than its slot.) There are no boxes or cards; text
 is left-aligned on the floor.
+
+**On a phone,** held upright, the panel is turned a quarter turn anticlockwise, so it
+stands 22 stones wide and 50 tall, at nearly the same stone size as on a wide screen.
+The floor is the same, only seen from another side: the serpent starts low and heads
+up the phone. VIPER breaks over two lines, VIP and ER, as inscriptions broke words
+wherever the line ran out. The strip takes two rows under the panel: the stats, then
+the pickups. The pause stone sits above the panel's top-right corner. Shrinking the
+wide panel to the phone's width would halve the stones; giving the phone its own
+taller board would make it a different game.
 
 ```
  ┌~~~~~~~~~~~~~~~~~~~~~~~~ meander band ~~~~~~~~~~~~~~~~~~~~~~┐
@@ -99,8 +109,8 @@ is left-aligned on the floor.
   drawing), time and mode. A new best is picked out in gilt, as the letters of a
   dedication were.
 - **Plain copy.** "The floor cracked", "Floor complete", "Press R to play again".
-- `VIPER_REDUCED_MOTION=1` turns off the shake, the head and tail slides, the title
-  ripple and the slab's rise.
+- Reduced motion (a menu switch, or `VIPER_REDUCED_MOTION=1`) turns off the shake,
+  the head and tail slides, the title ripple and the slab's rise.
 
 ## Sound
 The sound comes from the same courtyard. Everything is synthesized in code.
