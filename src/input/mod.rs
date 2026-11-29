@@ -12,8 +12,16 @@ use viper::core::game::Input;
 use viper::core::grid::Dir;
 use viper::platform;
 
+use crate::render;
+
 pub use keyboard::pressed;
 use touch::{Gesture, Phase, Touch};
+
+/// The height kept clear at the top of a portrait screen for the pause
+/// button, in pixels.
+pub fn pause_band() -> f32 {
+    touch::pause_band(platform::touch_px_per_dp())
+}
 
 /// This frame's keys and gestures.
 pub struct Controls {
@@ -75,6 +83,8 @@ impl Controls {
     }
 
     /// This frame's game input: keys first, then swipes in the order made.
+    /// Turns are what the player sees, so on a turned board they are
+    /// turned back to the game's directions.
     pub fn game_input(&self) -> Input {
         let mut input = keyboard::game_input();
         input
@@ -83,6 +93,11 @@ impl Controls {
                 Gesture::Swipe(dir) => Some(*dir),
                 _ => None,
             }));
+        if render::board_turned() {
+            for turn in &mut input.turns {
+                *turn = render::unturn_dir(*turn);
+            }
+        }
         input.toggle_pause |= self.back() || self.gestures.contains(&Gesture::Pause);
         input
     }

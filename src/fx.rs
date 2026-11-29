@@ -19,6 +19,8 @@ use crate::render::{shade, with_alpha, Layout, CARRARA, INK};
 const CHIPS_ON_EAT: usize = 12;
 const CHIP_LIFE: f32 = 0.5;
 const POPUP_LIFE: f32 = 0.8;
+/// How fast a popup rises, in cells a second.
+const POPUP_RISE: f32 = 1.1;
 /// Seconds for the crack to run its full length.
 const CRACK_RUN: f32 = 0.45;
 const SHAKE_DECAY: f32 = 1.6;
@@ -137,7 +139,6 @@ impl Fx {
         self.chips.retain(|c| c.life > 0.0);
         for popup in &mut self.popups {
             popup.life -= dt;
-            popup.pos.y -= 1.1 * dt;
         }
         self.popups.retain(|p| p.life > 0.0);
         if let Some(crack) = &mut self.crack {
@@ -235,7 +236,7 @@ impl Fx {
         } else {
             crack.age / CRACK_RUN * 7.0
         };
-        let to_px = |p: Vec2| l.origin + p * c;
+        let to_px = |p: Vec2| l.to_px(p);
         let width = (c * 0.1).max(1.5);
         for &(a, b, d0) in &crack.segments {
             if d0 >= reach {
@@ -264,7 +265,7 @@ impl Fx {
         for chip in &self.chips {
             let k = (chip.life / CHIP_LIFE).clamp(0.0, 1.0);
             let s = chip.size * c * (0.4 + 0.6 * k);
-            let p = l.origin + chip.pos * c;
+            let p = l.to_px(chip.pos);
             draw_poly(
                 p.x,
                 p.y,
@@ -276,7 +277,9 @@ impl Fx {
         }
         for popup in &self.popups {
             let k = (popup.life / POPUP_LIFE).clamp(0.0, 1.0);
-            let p = l.origin + popup.pos * c;
+            // It rises up the screen, whichever way the board is turned.
+            let rise = (POPUP_LIFE - popup.life) * POPUP_RISE * c;
+            let p = l.to_px(popup.pos) - vec2(0.0, rise);
             text(&popup.text, p, k, INK);
         }
     }

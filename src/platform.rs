@@ -59,9 +59,11 @@ pub fn touch_px_per_dp() -> f32 {
     1.0
 }
 
+/// Read once and kept, since the layout asks every frame.
 #[cfg(target_os = "android")]
 pub fn touch_px_per_dp() -> f32 {
-    android::density().filter(|d| *d > 0.0).unwrap_or(1.0)
+    static DENSITY: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *DENSITY.get_or_init(|| android::density().filter(|d| *d > 0.0).unwrap_or(1.0))
 }
 
 /// Reduced motion before the player has chosen. On Android it follows

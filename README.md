@@ -64,7 +64,7 @@ a fallback). Text uses Domitian, an OFL Palatino that is built into the game (se
 
 Viper builds into an APK with [cargo-quad-apk](https://github.com/not-fl3/cargo-quad-apk).
 The settings are in `[package.metadata.android]` in `Cargo.toml`: the package is
-`rust.viper`, it targets Android SDK 31, runs fullscreen in landscape, and builds
+`rust.viper`, it targets Android SDK 31, runs fullscreen in portrait, and builds
 for 32- and 64-bit ARM. Build it in Docker, which has the SDK and NDK:
 
 ```bash
@@ -125,7 +125,9 @@ between the debug key and your own.
 | M | Sound on and off |
 | N | Music on and off |
 
-On a phone:
+On a phone, held upright, the board is drawn a quarter turn round so it stands
+22 wide and 50 tall. It is the same board and the same game; swipes follow the
+screen.
 
 | Touch | Action |
 | --- | --- |
