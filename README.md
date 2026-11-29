@@ -28,7 +28,10 @@ window, GPU-drawn graphics and tighter controls.
   the drum at IV and the sistrum at VII. It drops back to the lyre when paused or
   after a run. Each 24-second loop ends on a breath, and the loop point sits inside
   that rest, so macroquad's looping glitch falls on silence.
-- `VIPER_REDUCED_MOTION=1` turns off the shake, slides and the title animation.
+- Reduced motion, a switch on the menu, turns off the shake, slides and the title
+  animation. It is saved with the best score. `VIPER_REDUCED_MOTION=1` turns it on
+  at launch whatever was saved. On Android it starts on when the system's "Remove
+  animations" is on.
 - Resizable window.
 
 ### Changes from the C++ version
@@ -54,15 +57,67 @@ cargo run --release
 ```
 
 On Linux you need the OpenGL, X11 and ALSA development libraries (Wayland works as
-a fallback). Text uses P052 from the URW base fonts if it's installed, then Liberation
-Serif, then macroquad's built-in font.
+a fallback). Text uses Domitian, an OFL Palatino that is built into the game (see
+[`assets/fonts/README.md`](assets/fonts/README.md)).
+
+## Android
+
+Viper builds into an APK with [cargo-quad-apk](https://github.com/not-fl3/cargo-quad-apk).
+The settings are in `[package.metadata.android]` in `Cargo.toml`: the package is
+`rust.viper`, it targets Android SDK 31, runs fullscreen in portrait, and builds
+for 32- and 64-bit ARM. Build it in Docker, which has the SDK and NDK:
+
+```bash
+./android/build-apk.sh
+```
+
+The script builds `android/Dockerfile` first. That file is the `notfl3/cargo-apk`
+image with current Rust and cargo-quad-apk from its GitHub master, because the
+image's own Rust 1.79 and cargo-quad-apk 0.1.4 can't build Viper. The first run
+downloads the image (several GB) and compiles everything; later runs are quick.
+The script also keeps the debug signing key in `~/.config/viper-android` (set
+`VIPER_ANDROID_KEYS` to move it) and gives the build files back to your user.
+
+The APK lands in `target/android-artifacts/release/apk/`. With USB debugging on,
+install or update it and read its log:
+
+```bash
+adb install -r target/android-artifacts/release/apk/viper.apk
+adb logcat --pid=$(adb shell pidof -s rust.viper)
+```
+
+### Signing
+
+By default the APK is signed with the debug key the script keeps. That's fine for
+your own phone but not for sharing or Google Play. To sign with your own key, make
+a keystore once and keep it safe:
+
+```bash
+keytool -v -genkey -keystore viper.keystore -alias viper -keyalg RSA -validity 10000
+```
+
+Then build unsigned and sign it. `zipalign` and `apksigner` come with the Android
+build tools, and are also in the image under `/opt/android-sdk-linux/build-tools/`.
+
+```bash
+./android/build-apk.sh --nosign
+zipalign -f -p 4 target/android-artifacts/release/apk/viper.apk viper-aligned.apk
+apksigner sign --ks viper.keystore --ks-key-alias viper viper-aligned.apk
+apksigner verify viper-aligned.apk
+```
+
+Android only installs an update over an app signed with the same key. Sign every
+release with the same keystore, and raise `version_code` in `Cargo.toml` each
+time. If the key is lost, players have to uninstall (which deletes their best
+score) to install a build signed with a new one. The same goes for switching
+between the debug key and your own.
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
 | Arrows or WASD | Turn |
-| Enter or Space | Start from the menu |
+| Enter or Space | Start from the menu, or switch reduced motion |
 | P or Esc | Pause and carry on |
 | R | Play again after a run |
 | Enter or Esc | Back to the menu after a run |
@@ -70,11 +125,26 @@ Serif, then macroquad's built-in font.
 | M | Sound on and off |
 | N | Music on and off |
 
-## Best score
+On a phone, held upright, the board is drawn a quarter turn round so it stands
+22 wide and 50 tall. It is the same board and the same game; swipes follow the
+screen.
 
-Stored as a plain number in `$XDG_DATA_HOME/viper/highscore`, or
+| Touch | Action |
+| --- | --- |
+| Swipe | Turn. Keep dragging to chain turns, e.g. right then up in one stroke |
+| Swipe up or down, tap | Choose and start from the menu |
+| Pause button (top right) | Pause and carry on |
+| Tap | Carry on from the pause screen |
+| Play again, Menu | The buttons on the results plaque |
+| Back | Like Esc: pause, or back to the menu after a run |
+
+## Best score and settings
+
+The best score is stored as a plain number in `$XDG_DATA_HOME/viper/highscore`, or
 `~/.local/share/viper/highscore` when that isn't set. Writes are atomic, and a damaged
-file is moved to `highscore.bad` rather than overwritten.
+file is moved to `highscore.bad` rather than overwritten. Settings sit next to it in
+`settings`, one `key=value` a line. On Android both live in the app's internal
+storage.
 
 ## Project layout
 
@@ -83,8 +153,11 @@ file is moved to `highscore.bad` rather than overwritten.
   - `food.rs`: the eight pickups, the weighted roll and placement.
   - `game.rs`: stepping, the turn queue, eating, speed, death, stats and events.
   - `rng.rs`: a small seeded xorshift generator.
-- `src/save.rs`: best-score path, load and atomic save (tested).
-- `src/input.rs`: keyboard to core input.
+- `src/save.rs`: best-score and settings paths, load and atomic save (tested).
+- `src/platform.rs`: the one file that checks for Android: the data folder, touch,
+  screen density and the reduced motion default.
+- `src/input/`: keyboard (`keyboard.rs`) and touch (`touch.rs`, pure and tested)
+  merged into core input in `mod.rs`.
 - `src/render.rs`: all drawing, laid out from the window size each frame: the
   panel, serpent, strip, menu and results plaque.
 - `src/pickups.rs`: the eight pickup drawings.
@@ -97,6 +170,9 @@ file is moved to `highscore.bad` rather than overwritten.
 - `src/audio.rs`: plays sounds in answer to game events and fades the music stems;
   the only audio user.
 - `src/main.rs`: window, screen flow and wiring.
+- `assets/fonts/`: the bundled Domitian font and its license.
+- `android/`: the launcher icon (`icon.svg`, rendered into `res/`), the build
+  image (`Dockerfile`) and `build-apk.sh`.
 - `docs/DESIGN.md`: the visual design: tokens, type, layout and principles.
 
 Run the tests with `cargo test`.

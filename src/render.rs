@@ -11,9 +11,12 @@ use viper::core::food::FoodKind;
 use viper::core::game::{Difficulty, EndCause, Event, Game, Phase};
 use viper::core::grid::{Dir, Pos, HEIGHT, WIDTH};
 
+use viper::platform;
+
 use crate::fx::Fx;
+use crate::input;
 use crate::pickups;
-use crate::Screen;
+use crate::{Screen, MOTION_ITEM};
 
 // Tokens (docs/DESIGN.md).
 /// The floor around the panel; carved text sits on it.
@@ -108,24 +111,14 @@ fn smoothstep(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-const BOLD_FONTS: [&str; 2] = [
-    "/usr/share/fonts/urw-fonts/P052-Bold.ttf",
-    "/usr/share/fonts/liberation-fonts/LiberationSerif-Bold.ttf",
-];
-const REGULAR_FONTS: [&str; 2] = [
-    "/usr/share/fonts/urw-fonts/P052-Roman.ttf",
-    "/usr/share/fonts/liberation-fonts/LiberationSerif-Regular.ttf",
-];
-
-fn load_font(paths: &[&str]) -> Option<Font> {
-    paths.iter().find_map(|path| {
-        let bytes = std::fs::read(path).ok()?;
-        load_ttf_font_from_bytes(&bytes).ok()
-    })
-}
+/// Domitian, an OFL cut of Palatino from URW's Palladio, built into the
+/// binary so the text looks the same everywhere, Android included. See
+/// `assets/fonts/README.md` for its license.
+const BOLD_FONT: &[u8] = include_bytes!("../assets/fonts/Domitian-Bold.otf");
+const REGULAR_FONT: &[u8] = include_bytes!("../assets/fonts/Domitian-Roman.otf");
 
 /// Bold for the title, numbers and headlines; regular for labels and help.
-/// Missing fonts fall back to macroquad's built-in one.
+/// A font that fails to load falls back to macroquad's built-in one.
 pub struct Fonts {
     bold: Option<Font>,
     regular: Option<Font>,
@@ -134,8 +127,8 @@ pub struct Fonts {
 impl Fonts {
     pub fn load() -> Self {
         Self {
-            bold: load_font(&BOLD_FONTS),
-            regular: load_font(&REGULAR_FONTS),
+            bold: load_ttf_font_from_bytes(BOLD_FONT).ok(),
+            regular: load_ttf_font_from_bytes(REGULAR_FONT).ok(),
         }
     }
 
@@ -157,23 +150,88 @@ struct Type {
     t48: f32,
 }
 
+/// The carved strip under a turned board, in cells: the stats row, then
+/// the pickup legend on its own row.
+const TURNED_STRIP: f32 = 7.6;
+
+/// Whether to draw the board a quarter turn anticlockwise, standing 22
+/// wide and 50 tall: on a touch screen held upright. The game is the same;
+/// only the view turns, and swipes are turned back to match.
+pub fn board_turned() -> bool {
+    platform::is_touch_device() && screen_height() > screen_width()
+}
+
+/// Where game cell (x, y) sits on the turned board, in screen cells. Game
+/// right is screen up, so the serpent starts low and heads up the phone.
+fn turn_cell(x: i32, y: i32) -> (i32, i32) {
+    (y, WIDTH - 1 - x)
+}
+
+/// A point in game cell units on the turned board, in screen cell units.
+fn turn_point(v: Vec2) -> Vec2 {
+    vec2(v.y, WIDTH as f32 - v.x)
+}
+
+/// A game direction as it looks on the turned board.
+pub fn turn_dir(d: Dir) -> Dir {
+    match d {
+        Dir::Right => Dir::Up,
+        Dir::Up => Dir::Left,
+        Dir::Left => Dir::Down,
+        Dir::Down => Dir::Right,
+    }
+}
+
+/// A direction seen on the turned board, as the game's direction.
+pub fn unturn_dir(d: Dir) -> Dir {
+    match d {
+        Dir::Up => Dir::Right,
+        Dir::Left => Dir::Up,
+        Dir::Down => Dir::Left,
+        Dir::Right => Dir::Down,
+    }
+}
+
 pub struct Layout {
     pub cell: f32,
     pub origin: Vec2,
+    /// The board's size on screen, in pixels.
     pub board: Vec2,
+    /// Drawn a quarter turn for portrait; see `board_turned`.
+    turned: bool,
     ty: Type,
 }
 
 impl Layout {
     pub fn compute(offset: Vec2) -> Self {
         let (sw, sh) = (screen_width(), screen_height());
-        let cell = (sw / 54.0).min(sh * 0.74 / HEIGHT as f32).floor().max(8.0);
-        let board = vec2(cell * WIDTH as f32, cell * HEIGHT as f32);
-        let strip = cell * 4.6;
-        let origin = vec2(
-            ((sw - board.x) / 2.0).floor(),
-            ((sh - board.y - strip) / 2.0).max(cell * 0.5).floor(),
-        ) + offset;
+        let turned = board_turned();
+        let (cell, board, origin) = if turned {
+            // The pause button keeps the top of the screen; the board and
+            // its strip share the rest.
+            let top = input::pause_band();
+            let cell = (sw / (HEIGHT as f32 + 2.0))
+                .min((sh - top) / (WIDTH as f32 + TURNED_STRIP + 0.5))
+                .floor()
+                .max(8.0);
+            let board = vec2(cell * HEIGHT as f32, cell * WIDTH as f32);
+            let strip = cell * TURNED_STRIP;
+            let origin = vec2(
+                ((sw - board.x) / 2.0).floor(),
+                (top + ((sh - top - board.y - strip) / 2.0).max(0.0)).floor(),
+            );
+            (cell, board, origin)
+        } else {
+            let cell = (sw / 54.0).min(sh * 0.74 / HEIGHT as f32).floor().max(8.0);
+            let board = vec2(cell * WIDTH as f32, cell * HEIGHT as f32);
+            let strip = cell * 4.6;
+            let origin = vec2(
+                ((sw - board.x) / 2.0).floor(),
+                ((sh - board.y - strip) / 2.0).max(cell * 0.5).floor(),
+            );
+            (cell, board, origin)
+        };
+        let origin = origin + offset;
         let unit = cell / 24.0;
         let ty = Type {
             t18: 18.0 * unit,
@@ -185,12 +243,48 @@ impl Layout {
             cell,
             origin,
             board,
+            turned,
             ty,
         }
     }
 
+    /// The board's size in screen cells, across and down.
+    fn grid(&self) -> (i32, i32) {
+        if self.turned {
+            (HEIGHT, WIDTH)
+        } else {
+            (WIDTH, HEIGHT)
+        }
+    }
+
+    /// The top-left corner of a screen cell.
+    fn grid_at(&self, sx: i32, sy: i32) -> Vec2 {
+        self.origin + vec2(sx as f32, sy as f32) * self.cell
+    }
+
+    /// The top-left corner of game cell `p` on screen.
     pub fn cell_at(&self, p: Pos) -> Vec2 {
-        self.origin + vec2(p.x as f32, p.y as f32) * self.cell
+        let (sx, sy) = if self.turned {
+            turn_cell(p.x, p.y)
+        } else {
+            (p.x, p.y)
+        };
+        self.grid_at(sx, sy)
+    }
+
+    /// A point in game cell units, as the effects keep them, in pixels.
+    pub fn to_px(&self, v: Vec2) -> Vec2 {
+        let v = if self.turned { turn_point(v) } else { v };
+        self.origin + v * self.cell
+    }
+
+    /// A game direction as it is drawn.
+    fn screen_dir(&self, d: Dir) -> Dir {
+        if self.turned {
+            turn_dir(d)
+        } else {
+            d
+        }
     }
 
     pub fn center_of(&self, p: Pos) -> Vec2 {
@@ -210,6 +304,8 @@ pub struct Renderer {
     fonts: Fonts,
     fx: Fx,
     reduced_motion: bool,
+    /// Touch help instead of key help.
+    touch: bool,
     /// Seconds spent on the menu, for the title ripple (played once).
     title_clock: f32,
     /// Seconds since the results slab appeared.
@@ -225,14 +321,20 @@ const MENU_FADE: f32 = 0.35;
 const SLAB_RISE: f32 = 0.4;
 
 impl Renderer {
-    pub fn new(fonts: Fonts, reduced_motion: bool) -> Self {
+    pub fn new(fonts: Fonts, reduced_motion: bool, touch: bool) -> Self {
         Self {
             fonts,
             fx: Fx::new(reduced_motion),
             reduced_motion,
+            touch,
             title_clock: 0.0,
             results_clock: 0.0,
         }
+    }
+
+    pub fn set_reduced_motion(&mut self, on: bool) {
+        self.reduced_motion = on;
+        self.fx.set_reduced_motion(on);
     }
 
     pub fn handle(&mut self, events: &[Event]) {
@@ -241,7 +343,16 @@ impl Renderer {
         }
     }
 
-    pub fn draw(&mut self, screen: &Screen, best: u32, muted: bool, dt: f64) {
+    /// Draw a frame. `pause_button` is where the touch pause button goes;
+    /// it shows only while playing or paused.
+    pub fn draw(
+        &mut self,
+        screen: &Screen,
+        best: u32,
+        muted: bool,
+        pause_button: Option<Rect>,
+        dt: f64,
+    ) {
         clear_background(FLOOR);
         self.fx.update(dt as f32);
         let still = Layout::compute(Vec2::ZERO);
@@ -272,6 +383,10 @@ impl Renderer {
                         self.draw_results(&still, game);
                     }
                     _ => self.results_clock = 0.0,
+                }
+                let paused = game.phase() == Phase::Paused;
+                if let (Some(r), Phase::Playing | Phase::Paused) = (pause_button, game.phase()) {
+                    draw_pause_button(r, paused);
                 }
             }
         }
@@ -358,7 +473,7 @@ impl Renderer {
             Some(&neck) if adjacent(neck, head) => l.center_of(neck).lerp(l.center_of(head), slide),
             _ => l.center_of(head),
         };
-        draw_head(at, game.dir(), c);
+        draw_head(at, l.screen_dir(game.dir()), c);
     }
 
     // ---------------------------------------------------------------- strip
@@ -377,8 +492,14 @@ impl Renderer {
             ("Mode", game.difficulty().label().to_owned()),
             ("Speed", roman(game.speed_level())),
         ];
+        // Column starts in cells. Turned, they close up, leaving the mode
+        // the room "Normal" needs, and the legend gets its own row.
+        let (starts, legend_label_y) = if l.turned {
+            ([0.0, 4.5, 9.5, 16.0], value_y + c * 1.9)
+        } else {
+            ([0.0, 6.5, 13.0, 19.5], label_y)
+        };
         let flash = self.fx.speed_flash();
-        let mut x = l.origin.x;
         for (i, (name, value)) in cols.into_iter().enumerate() {
             // The speed numeral glows ochre for a moment when it goes up.
             let face = if i == 3 && flash > 0.0 {
@@ -386,11 +507,12 @@ impl Renderer {
             } else {
                 CARRARA
             };
+            let x = l.origin.x + starts[i] * c;
             self.carved(name, x, label_y, ty.t18, label, false);
             self.carved(&value, x, value_y, ty.t36, face, true);
-            x += c * 6.5;
         }
-        self.draw_legend(l, label_y, value_y);
+        let legend_value_y = legend_label_y + (value_y - label_y);
+        self.draw_legend(l, legend_label_y, legend_value_y);
     }
 
     /// The eight pickups and their points, in one row ending at the
@@ -432,7 +554,8 @@ impl Renderer {
         let c = l.cell;
         let ty = l.ty;
         let cx = l.center().x;
-        let mut y = l.origin.y + c * 13.6;
+        // Under the title: one line across, or two on a turned board.
+        let mut y = l.origin.y + c * if l.turned { 25.6 } else { 13.6 };
         for (i, d) in Difficulty::ALL.iter().enumerate() {
             let chosen = i == selected;
             let color = if chosen { INK } else { shade(SLATE, 1.25) };
@@ -455,6 +578,24 @@ impl Renderer {
             y += c * 2.0;
         }
 
+        // The one setting, smaller, under the modes.
+        let chosen = selected == MOTION_ITEM;
+        let color = if chosen { INK } else { shade(SLATE, 1.25) };
+        let label = if self.reduced_motion {
+            "Reduced motion: on"
+        } else {
+            "Reduced motion: off"
+        };
+        let w = self.measure(label, ty.t24, chosen);
+        self.text(label, cx - w / 2.0, y, ty.t24, with_alpha(color, a), chosen);
+        if chosen && a > 0.5 {
+            draw_head(
+                vec2(cx - w / 2.0 - c * 1.4, y - ty.t24 * 0.33),
+                Dir::Right,
+                c,
+            );
+        }
+
         let help_y = l.bottom() + c * 1.6;
         let line = format!("Best {best}");
         self.carved(
@@ -465,7 +606,11 @@ impl Renderer {
             with_alpha(CARRARA, a),
             true,
         );
-        let keys = "Up and down to choose, Enter or Space to start, Q to quit";
+        let keys = if self.touch {
+            "Swipe up or down to choose, tap to start"
+        } else {
+            "Up and down to choose, Enter or Space to start, Q to quit"
+        };
         let w = self.measure(keys, ty.t18, false);
         self.carved(
             keys,
@@ -489,7 +634,11 @@ impl Renderer {
         );
         let c = l.center();
         self.centered("Paused", c.x, c.y, l.ty.t48, CARRARA, true);
-        let help = "P or Esc to carry on, Q to quit";
+        let help = if self.touch {
+            "Tap to carry on"
+        } else {
+            "P or Esc to carry on, Q to quit"
+        };
         self.centered(help, c.x, c.y + l.cell * 1.6, l.ty.t18, CARRARA, false);
     }
 
@@ -512,7 +661,7 @@ impl Renderer {
             with_alpha(GROUT, 0.72 * a),
         );
 
-        let size = vec2(c * 22.0, c * 17.6);
+        let size = plaque_size(l, self.touch);
         let top_left = l.center() - size / 2.0 + vec2(0.0, rise);
         draw_tabula(top_left, size, c, a);
 
@@ -566,12 +715,70 @@ impl Renderer {
             draw_line(left, gy, right, gy, line_w, faint);
         }
 
+        if self.touch {
+            let [again, menu] = results_buttons_in(l, top_left);
+            let faces = [
+                (again, SLATE, CARRARA, "Play again"),
+                (menu, CARRARA, INK, "Menu"),
+            ];
+            for (r, face, label, text) in faces {
+                let edge = (c * 0.08).max(1.0);
+                draw_rectangle(
+                    r.x - edge,
+                    r.y - edge,
+                    r.w + edge * 2.0,
+                    r.h + edge * 2.0,
+                    ink,
+                );
+                tessera(r.x, r.y, r.w, r.h, with_alpha(face, a));
+                let baseline = r.y + r.h / 2.0 + ty.t24 * 0.33;
+                self.centered(
+                    text,
+                    r.center().x,
+                    baseline,
+                    ty.t24,
+                    with_alpha(label, a),
+                    true,
+                );
+            }
+            return;
+        }
         y += c * 2.0;
         self.centered("Press R to play again", cx, y, ty.t24, ink, true);
         y += c * 1.1;
         let help = "Enter or Esc for the menu, Q to quit";
         self.centered(help, cx, y, ty.t18, with_alpha(SLATE, a), false);
     }
+}
+
+/// The results plaque's size: narrower on a turned board, and taller on a
+/// touch screen to hold its two buttons.
+fn plaque_size(l: &Layout, touch: bool) -> Vec2 {
+    let c = l.cell;
+    vec2(
+        c * if l.turned { 20.0 } else { 22.0 },
+        c * if touch { 19.4 } else { 17.6 },
+    )
+}
+
+/// The touch buttons along the foot of a plaque at `top_left`: play again,
+/// then menu. They are about 2.6 cells tall, over 40 dp on a phone.
+fn results_buttons_in(l: &Layout, top_left: Vec2) -> [Rect; 2] {
+    let c = l.cell;
+    let size = plaque_size(l, true);
+    let (h, gap) = (c * 2.6, c * 0.8);
+    let w = (size.x - c * 6.0 - gap) / 2.0;
+    let x = top_left.x + c * 3.0;
+    let y = top_left.y + size.y - c * 1.4 - h;
+    [Rect::new(x, y, w, h), Rect::new(x + w + gap, y, w, h)]
+}
+
+/// Where the results buttons are once the plaque has landed, for hit
+/// testing taps: play again, then menu.
+pub fn results_buttons() -> [Rect; 2] {
+    let l = Layout::compute(Vec2::ZERO);
+    let top_left = l.center() - plaque_size(&l, true) / 2.0;
+    results_buttons_in(&l, top_left)
 }
 
 /// Every other stone carries a diamond.
@@ -644,25 +851,21 @@ fn draw_frame_strokes(l: &Layout, over_serpent: bool) {
     };
 
     let (w, h) = (l.board.x, l.board.y);
+    let (cols, rows) = l.grid();
     let o = l.origin;
-    for x in 1..WIDTH - 1 {
+    for x in 1..cols - 1 {
         let fx = x as f32 * c;
         key(o + vec2(fx, c), vec2(1.0, 0.0), vec2(0.0, -1.0));
         key(o + vec2(fx + c, h - c), vec2(-1.0, 0.0), vec2(0.0, 1.0));
     }
-    for y in 1..HEIGHT - 1 {
+    for y in 1..rows - 1 {
         let fy = y as f32 * c;
         key(o + vec2(w - c, fy), vec2(0.0, 1.0), vec2(1.0, 0.0));
         key(o + vec2(c, fy + c), vec2(0.0, -1.0), vec2(-1.0, 0.0));
     }
     // Corner stones.
-    for (x, y) in [
-        (0, 0),
-        (WIDTH - 1, 0),
-        (0, HEIGHT - 1),
-        (WIDTH - 1, HEIGHT - 1),
-    ] {
-        let at = l.cell_at(Pos::new(x, y));
+    for (x, y) in [(0, 0), (cols - 1, 0), (0, rows - 1), (cols - 1, rows - 1)] {
+        let at = l.grid_at(x, y);
         let s = c * 0.5;
         draw_rectangle(
             at.x + (c - s) / 2.0,
@@ -678,13 +881,15 @@ fn draw_frame_strokes(l: &Layout, over_serpent: bool) {
 /// stones are marked follows `Game::stone_id`, so the markings stay put on
 /// the body as it moves.
 fn body_tile(l: &Layout, p: Pos, size: f32, marked: bool) {
-    if size <= 0.0 {
+    slate_stone(l.center_of(p), l.cell * size, (p.x, p.y), marked);
+}
+
+/// A slate stone of side `s` at `center`. `seed` varies its tone.
+fn slate_stone(center: Vec2, s: f32, seed: (i32, i32), marked: bool) {
+    if s <= 0.0 {
         return;
     }
-    let c = l.cell;
-    let s = c * size;
-    let center = l.center_of(p);
-    let tone = 1.0 + (cell_noise(p.x, p.y, 7) - 0.5) * 0.06;
+    let tone = 1.0 + (cell_noise(seed.0, seed.1, 7) - 0.5) * 0.06;
     tessera(
         center.x - s / 2.0,
         center.y - s / 2.0,
@@ -750,9 +955,39 @@ pub fn draw_head(center: Vec2, dir: Dir, cell: f32) {
     }
 }
 
+/// The touch pause button: a marble stone with an ink edge, carrying two
+/// slate bars, or a slate arrow to carry on while paused.
+fn draw_pause_button(r: Rect, paused: bool) {
+    let edge = (r.w * 0.04).max(1.0);
+    draw_rectangle(
+        r.x - edge,
+        r.y - edge,
+        r.w + edge * 2.0,
+        r.h + edge * 2.0,
+        INK,
+    );
+    tessera(r.x, r.y, r.w, r.h, CARRARA);
+    let c = r.center();
+    let s = r.w * 0.22;
+    if paused {
+        draw_triangle(
+            c + vec2(-s * 0.8, -s),
+            c + vec2(-s * 0.8, s),
+            c + vec2(s, 0.0),
+            SLATE,
+        );
+    } else {
+        for dx in [-0.6, 0.25] {
+            draw_rectangle(c.x + dx * s, c.y - s, s * 0.35, s * 2.0, SLATE);
+        }
+    }
+}
+
 /// "VIPER" laid in slate tesserae on the panel, 5×7 stones a letter.
 /// `t` is seconds since the menu opened: tiles are set in a ripple from
-/// left to right, each pressing in slightly proud and then settling.
+/// left to right, each pressing in slightly proud and then settling. On a
+/// turned board it breaks over two lines, VIP and ER, as Roman inscriptions
+/// broke words wherever the line ran out.
 fn draw_title_tiles(l: &Layout, t: f32) {
     const GLYPHS: [[&str; 7]; 5] = [
         [
@@ -771,24 +1006,34 @@ fn draw_title_tiles(l: &Layout, t: f32) {
             "XXXX.", "X...X", "X...X", "XXXX.", "X.X..", "X..X.", "X...X",
         ],
     ];
-    let left = (WIDTH - 29) / 2;
-    let top = 3;
-    for (g, glyph) in GLYPHS.iter().enumerate() {
-        for (row, line) in glyph.iter().enumerate() {
-            for (col, ch) in line.chars().enumerate() {
-                if ch != 'X' {
-                    continue;
+    // (first glyph, glyph count, top row) for each line.
+    let lines: &[(usize, usize, i32)] = if l.turned {
+        &[(0, 3, 3), (3, 2, 11)]
+    } else {
+        &[(0, 5, 3)]
+    };
+    let (cols, _) = l.grid();
+    let c = l.cell;
+    for &(first, count, top) in lines {
+        let left = (cols - (count * 6 - 1) as i32) / 2;
+        for (g, glyph) in GLYPHS.iter().enumerate().skip(first).take(count) {
+            for (row, line) in glyph.iter().enumerate() {
+                for (col, ch) in line.chars().enumerate() {
+                    if ch != 'X' {
+                        continue;
+                    }
+                    let x = left + ((g - first) * 6 + col) as i32;
+                    let y = top + row as i32;
+                    let order = (g * 6 + col) as f32 / 28.0 * 0.92 + row as f32 * 0.012;
+                    let age = t - order * TITLE_RIPPLE;
+                    if age < 0.0 {
+                        continue;
+                    }
+                    let settle = 1.0 - smoothstep(age / TILE_SETTLE);
+                    let size = 0.94 + 0.34 * settle;
+                    let center = l.grid_at(x, y) + Vec2::splat(c / 2.0);
+                    slate_stone(center, c * size, (x, y), (x + y).rem_euclid(2) == 0);
                 }
-                let x = left + (g * 6 + col) as i32;
-                let y = top + row as i32;
-                let order = (g * 6 + col) as f32 / 28.0 * 0.92 + row as f32 * 0.012;
-                let age = t - order * TITLE_RIPPLE;
-                if age < 0.0 {
-                    continue;
-                }
-                let settle = 1.0 - smoothstep(age / TILE_SETTLE);
-                let size = 0.94 + 0.34 * settle;
-                body_tile(l, Pos::new(x, y), size, (x + y).rem_euclid(2) == 0);
             }
         }
     }
@@ -871,6 +1116,57 @@ mod tests {
     fn contrast(a: Color, b: Color) -> f32 {
         let (la, lb) = (luminance(a), luminance(b));
         (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    }
+
+    #[test]
+    fn turning_a_direction_and_back_is_a_no_op() {
+        for d in [Dir::Up, Dir::Down, Dir::Left, Dir::Right] {
+            assert_eq!(unturn_dir(turn_dir(d)), d);
+            assert_eq!(turn_dir(unturn_dir(d)), d);
+        }
+    }
+
+    #[test]
+    fn a_turned_move_goes_the_way_its_turned_direction_points() {
+        for (x, y) in [(5, 5), (0, 0), (WIDTH - 2, HEIGHT - 2), (20, 11)] {
+            for d in [Dir::Up, Dir::Down, Dir::Left, Dir::Right] {
+                let (dx, dy) = d.delta();
+                let (nx, ny) = (x + dx, y + dy);
+                if !(0..WIDTH).contains(&nx) || !(0..HEIGHT).contains(&ny) {
+                    continue;
+                }
+                let (sx, sy) = turn_cell(x, y);
+                let (tx, ty) = turn_dir(d).delta();
+                assert_eq!(
+                    turn_cell(nx, ny),
+                    (sx + tx, sy + ty),
+                    "{d:?} from ({x}, {y})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_turned_board_stands_22_wide_and_50_tall() {
+        let mut seen = std::collections::HashSet::new();
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                let (sx, sy) = turn_cell(x, y);
+                assert!((0..HEIGHT).contains(&sx) && (0..WIDTH).contains(&sy));
+                assert!(seen.insert((sx, sy)));
+                // A cell's centre lands in the middle of its turned cell.
+                let c = turn_point(vec2(x as f32 + 0.5, y as f32 + 0.5));
+                assert_eq!(c, vec2(sx as f32 + 0.5, sy as f32 + 0.5));
+            }
+        }
+    }
+
+    #[test]
+    fn turned_the_serpent_starts_low_and_heads_up() {
+        use viper::core::game::{START, START_DIR};
+        let (_, sy) = turn_cell(START[0].x, START[0].y);
+        assert!(sy > WIDTH / 2);
+        assert_eq!(turn_dir(START_DIR), Dir::Up);
     }
 
     #[test]
