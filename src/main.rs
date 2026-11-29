@@ -12,7 +12,7 @@ mod render;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use macroquad::miniquad::conf::{LinuxBackend, Platform};
+use macroquad::miniquad::conf::{Icon, LinuxBackend, Platform};
 use macroquad::prelude::*;
 use viper::core::game::{Difficulty, Event, Game, Phase};
 use viper::music::Mood;
@@ -32,6 +32,13 @@ fn window_conf() -> Conf {
         high_dpi: true,
         sample_count: 4,
         window_resizable: true,
+        // The mosaic head from android/icon.svg, rendered to raw RGBA, for
+        // the title bar and taskbar instead of miniquad's logo.
+        icon: Some(Icon {
+            small: *include_bytes!("../assets/icon/viper-16.rgba"),
+            medium: *include_bytes!("../assets/icon/viper-32.rgba"),
+            big: *include_bytes!("../assets/icon/viper-64.rgba"),
+        }),
         platform: Platform {
             linux_backend: LinuxBackend::X11WithWaylandFallback,
             // Matches linux/viper.desktop, so the taskbar shows its icon.
