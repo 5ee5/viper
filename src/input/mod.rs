@@ -55,6 +55,8 @@ pub struct Controls {
     subscriber: Option<usize>,
     log: TouchLog,
     gestures: Vec<Gesture>,
+    /// Where this frame's tap landed, if there was one.
+    tap_at: Option<Vec2>,
 }
 
 impl Controls {
@@ -66,6 +68,7 @@ impl Controls {
             subscriber: platform::is_touch_device().then(register_input_subscriber),
             log: TouchLog::default(),
             gestures: Vec::new(),
+            tap_at: None,
         }
     }
 
@@ -79,13 +82,18 @@ impl Controls {
     /// while the game shows it.
     pub fn poll(&mut self, pause_button: Option<Rect>) {
         self.gestures.clear();
+        self.tap_at = None;
         let Some(subscriber) = self.subscriber else {
             return;
         };
         repeat_all_miniquad_input(&mut self.log, subscriber);
         for (id, phase, at) in self.log.0.drain(..) {
-            self.gestures
-                .extend(self.touch.feed(id, phase, at, pause_button));
+            if let Some(gesture) = self.touch.feed(id, phase, at, pause_button) {
+                if gesture == Gesture::Tap {
+                    self.tap_at = Some(at);
+                }
+                self.gestures.push(gesture);
+            }
         }
     }
 
@@ -96,6 +104,11 @@ impl Controls {
     /// A tap anywhere but the pause button.
     pub fn tapped(&self) -> bool {
         self.gestures.contains(&Gesture::Tap)
+    }
+
+    /// Whether this frame's tap landed in `r`.
+    pub fn tapped_in(&self, r: Rect) -> bool {
+        self.tap_at.is_some_and(|at| r.contains(at))
     }
 
     /// Android's back button. It does what Esc does.

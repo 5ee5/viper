@@ -134,7 +134,8 @@ screen.
 | Swipe | Turn. Keep dragging to chain turns, e.g. right then up in one stroke |
 | Swipe up or down, tap | Choose and start from the menu |
 | Pause button (top right) | Pause and carry on |
-| Tap | Carry on from the pause screen, or play again after a run |
+| Tap | Carry on from the pause screen |
+| Play again, Menu | The buttons on the results plaque |
 | Back | Like Esc: pause, or back to the menu after a run |
 
 ## Best score and settings
