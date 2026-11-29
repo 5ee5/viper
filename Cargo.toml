@@ -1,0 +1,17 @@
+[package]
+name = "viper"
+version = "0.1.0"
+edition = "2021"
+description = "A Roman-mosaic Snake game (Rust rewrite of the ncurses C++ Viper)"
+license = "MIT"
+
+[dependencies]
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
