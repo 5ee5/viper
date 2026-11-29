@@ -9,14 +9,14 @@
 use macroquad::math::{Rect, Vec2};
 use viper::core::grid::Dir;
 
-/// How far a finger travels, in dp, before it is a swipe. About 1/11 inch
-/// (2 mm): a flick turns at once and turns chain quickly in one drag, yet
-/// a thumb resting on the glass doesn't turn. 24 dp felt sluggish on a
-/// Galaxy A54.
-pub const SWIPE_DP: f32 = 14.0;
+/// How far a finger travels, in dp, before it is a swipe. About 1/16 inch
+/// (1.6 mm): a flick turns at once and turns chain quickly in one drag, yet
+/// a thumb resting on the glass doesn't turn. 24 and then 14 dp felt
+/// sluggish on a Galaxy A54.
+pub const SWIPE_DP: f32 = 10.0;
 /// A touch that never swiped and ends within this many dp of where it
 /// began is a tap. Between this and `SWIPE_DP` it does nothing.
-pub const TAP_SLOP_DP: f32 = 8.0;
+pub const TAP_SLOP_DP: f32 = 6.0;
 /// The pause button's side in dp. 48 dp is Android's minimum touch target.
 pub const PAUSE_BUTTON_DP: f32 = 48.0;
 /// The gap between the pause button and the screen's top-right corner, in
@@ -111,10 +111,9 @@ impl Touch {
         }
     }
 
-    /// One touch update. `pause_button` is the button's rect while it is
-    /// shown. macroquad keeps only a touch's latest phase each frame, so a
-    /// move with no start begins a track, and an end with no start is a
-    /// tap that began and ended within one frame.
+    /// One touch event. `pause_button` is the button's rect while it is
+    /// shown. A start that went missing is tolerated: a move with no start
+    /// begins a track, and an end with no start is a tap.
     pub fn feed(
         &mut self,
         id: u64,
@@ -172,7 +171,7 @@ mod tests {
     /// The screen size the tests use, in touch pixels: a 20:9 phone.
     const SCREEN: Vec2 = vec2(2400.0, 1080.0);
 
-    /// A phone at density 2.5, so a swipe is 35 px and the tap slop 20 px.
+    /// A phone at density 2.5, so a swipe is 25 px and the tap slop 15 px.
     const DENSITY: f32 = 2.5;
 
     /// Feed one finger's path: down at the first point, moves through the
@@ -200,10 +199,10 @@ mod tests {
     fn a_swipe_in_each_direction() {
         let o = vec2(1000.0, 500.0);
         let cases = [
-            (vec2(60.0, 0.0), Dir::Right),
-            (vec2(-60.0, 0.0), Dir::Left),
-            (vec2(0.0, 60.0), Dir::Down),
-            (vec2(0.0, -60.0), Dir::Up),
+            (vec2(40.0, 0.0), Dir::Right),
+            (vec2(-40.0, 0.0), Dir::Left),
+            (vec2(0.0, 40.0), Dir::Down),
+            (vec2(0.0, -40.0), Dir::Up),
         ];
         for (d, dir) in cases {
             assert_eq!(swipes(&[o, o + d / 2.0, o + d]), [Gesture::Swipe(dir)]);
@@ -225,8 +224,8 @@ mod tests {
     #[test]
     fn the_threshold_scales_with_density() {
         let o = vec2(1000.0, 500.0);
-        let path = [o, o + vec2(30.0, 0.0)];
-        // 30 px is 30 dp at density 1 but only 12 dp at density 2.5.
+        let path = [o, o + vec2(20.0, 0.0)];
+        // 20 px is 20 dp at density 1 but only 8 dp at density 2.5.
         assert_eq!(
             drag(&mut Touch::new(1.0), &path, None),
             [Gesture::Swipe(Dir::Right)]
@@ -237,8 +236,8 @@ mod tests {
     #[test]
     fn a_too_short_movement_is_ignored() {
         let o = vec2(1000.0, 500.0);
-        // Past the tap slop (20 px) but short of a swipe (35 px).
-        assert_eq!(swipes(&[o, o + vec2(15.0, 0.0), o + vec2(28.0, 0.0)]), []);
+        // Past the tap slop (15 px) but short of a swipe (25 px).
+        assert_eq!(swipes(&[o, o + vec2(10.0, 0.0), o + vec2(20.0, 0.0)]), []);
     }
 
     #[test]
@@ -246,9 +245,9 @@ mod tests {
         let o = vec2(1000.0, 500.0);
         let path = [
             o,
-            o + vec2(70.0, 0.0),
-            o + vec2(75.0, -30.0),
-            o + vec2(75.0, -70.0),
+            o + vec2(40.0, 0.0),
+            o + vec2(42.0, -15.0),
+            o + vec2(42.0, -40.0),
         ];
         assert_eq!(
             swipes(&path),
@@ -330,7 +329,7 @@ mod tests {
             [Gesture::Tap]
         );
         // Sliding off the button before lifting doesn't press it.
-        let off = vec2(2245.0, 90.0);
+        let off = vec2(2248.0, 90.0);
         assert_eq!(
             drag(&mut touch, &[inside - vec2(40.0, 0.0), off], button),
             [Gesture::Tap]
