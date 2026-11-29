@@ -1,18 +1,25 @@
 # Viper
 
-A Snake game in Rust with [macroquad](https://macroquad.rs). It's a rewrite of the
-earlier ncurses C++ version (`../Viper`) with a real window, GPU-drawn graphics and
-tighter controls.
+A Snake game in Rust with [macroquad](https://macroquad.rs), laid as a Roman floor
+mosaic. It's a rewrite of the earlier ncurses C++ version (`../Viper`) with a real
+window, GPU-drawn graphics and tighter controls.
 
 ## Features
 
+- The look: every cell is a marble stone set in grout, and the snake is a slate and
+  ochre mosaic serpent. The board's border is a brick meander that the serpent
+  slips under to wrap. See [`docs/DESIGN.md`](docs/DESIGN.md).
 - A 50×22 board whose outer frame band wraps you to the far side. Food only appears
   inside the frame.
-- Eight pickups, from a common egg (1 point) to a rare laurel wreath (15 points),
-  rolled with the same odds as the C++ version.
+- Eight pickups, each its own shape: egg, fig, grapes, pomegranate, fish, amphora,
+  gold aureus and laurel wreath, worth 1 to 15 points. They're rolled with the same
+  odds as the C++ foods.
 - Easy, Normal and Hard start at 150, 120 and 95 ms per step. Every 8 points takes
   4 ms off, down to 55 ms. The speed level from 1 to 10 uses the C++ formula.
 - Pause, play again in the same mode, and a best score that survives restarts.
+- On launch, the title is laid tile by tile. Eating knocks chips out of the floor,
+  and death cracks it. Results are carved on a stone plaque.
+- `VIPER_REDUCED_MOTION=1` turns off the shake, slides and the title animation.
 - Resizable window.
 
 ### Changes from the C++ version
@@ -36,7 +43,8 @@ cargo run --release
 ```
 
 On Linux you need the OpenGL and X11 development libraries (Wayland works as a
-fallback).
+fallback). Text uses P052 from the URW base fonts if it's installed, then Liberation
+Serif, then macroquad's built-in font.
 
 ## Controls
 
@@ -64,8 +72,12 @@ file is moved to `highscore.bad` rather than overwritten.
   - `rng.rs`: a small seeded xorshift generator.
 - `src/save.rs`: best-score path, load and atomic save (tested).
 - `src/input.rs`: keyboard to core input.
-- `src/render.rs`: all drawing, laid out from the window size each frame.
+- `src/render.rs`: all drawing, laid out from the window size each frame: the
+  panel, serpent, strip, menu and results plaque.
+- `src/pickups.rs`: the eight pickup drawings.
+- `src/fx.rs`: event-driven effects (chips, popups, crack, shake, speed flash).
 - `src/main.rs`: window, screen flow and wiring.
+- `docs/DESIGN.md`: the visual design: tokens, type, layout and principles.
 
 Run the tests with `cargo test`.
 
