@@ -6,6 +6,7 @@ description = "A Roman-mosaic Snake game (Rust rewrite of the ncurses C++ Viper)
 license = "MIT"
 
 [dependencies]
+macroquad = "0.4"
 
 [profile.dev]
 opt-level = 1

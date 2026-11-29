@@ -1,0 +1,74 @@
+# Viper
+
+A Snake game in Rust with [macroquad](https://macroquad.rs). It's a rewrite of the
+earlier ncurses C++ version (`../Viper`) with a real window, GPU-drawn graphics and
+tighter controls.
+
+## Features
+
+- A 50×22 board whose outer frame band wraps you to the far side. Food only appears
+  inside the frame.
+- Eight pickups, from a common egg (1 point) to a rare laurel wreath (15 points),
+  rolled with the same odds as the C++ version.
+- Easy, Normal and Hard start at 150, 120 and 95 ms per step. Every 8 points takes
+  4 ms off, down to 55 ms. The speed level from 1 to 10 uses the C++ formula.
+- Pause, play again in the same mode, and a best score that survives restarts.
+- Resizable window.
+
+### Changes from the C++ version
+
+- Pressing a key no longer makes the snake step early. Movement runs on its own clock.
+- Turns pressed faster than the snake moves wait in a two-turn queue. Each turn is
+  checked against the one before it, so a quick Up-then-Left can't fold the snake
+  back onto its neck.
+- P or Esc pauses. Q quits from the menu, the pause screen and the results.
+- Death holds for a moment so you can see what happened.
+- R plays again in the same mode instead of going back to the menu, and the menu
+  remembers the last mode.
+- Placing food can't hang when the floor is full. Filling it ends the run as
+  "Floor complete".
+- The best score moved out of the current directory (see below).
+
+## Build and run
+
+```bash
+cargo run --release
+```
+
+On Linux you need the OpenGL and X11 development libraries (Wayland works as a
+fallback).
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| Arrows or WASD | Turn |
+| Enter or Space | Start from the menu |
+| P or Esc | Pause and carry on |
+| R | Play again after a run |
+| Enter or Esc | Back to the menu after a run |
+| Q | Quit (menu, pause, results) |
+
+## Best score
+
+Stored as a plain number in `$XDG_DATA_HOME/viper/highscore`, or
+`~/.local/share/viper/highscore` when that isn't set. Writes are atomic, and a damaged
+file is moved to `highscore.bad` rather than overwritten.
+
+## Project layout
+
+- `src/core/`: game logic with no window code, all unit tested.
+  - `grid.rs`: positions, directions, wrapping.
+  - `food.rs`: the eight pickups, the weighted roll and placement.
+  - `game.rs`: stepping, the turn queue, eating, speed, death, stats and events.
+  - `rng.rs`: a small seeded xorshift generator.
+- `src/save.rs`: best-score path, load and atomic save (tested).
+- `src/input.rs`: keyboard to core input.
+- `src/render.rs`: all drawing, laid out from the window size each frame.
+- `src/main.rs`: window, screen flow and wiring.
+
+Run the tests with `cargo test`.
+
+## License
+
+MIT, see `LICENSE`.
