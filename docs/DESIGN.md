@@ -59,6 +59,15 @@ drawings name the pickups, so the legend doesn't spell them out. (Spelled out,
 "Laurel wreath 15" alone was wider than its slot.) There are no boxes or cards; text
 is left-aligned on the floor.
 
+**On a phone,** held upright, the panel is turned a quarter turn anticlockwise, so it
+stands 22 stones wide and 50 tall, at nearly the same stone size as on a wide screen.
+The floor is the same, only seen from another side: the serpent starts low and heads
+up the phone. VIPER breaks over two lines, VIP and ER, as inscriptions broke words
+wherever the line ran out. The strip takes two rows under the panel: the stats, then
+the pickups. The pause stone sits above the panel's top-right corner. Shrinking the
+wide panel to the phone's width would halve the stones; giving the phone its own
+taller board would make it a different game.
+
 ```
  ┌~~~~~~~~~~~~~~~~~~~~~~~~ meander band ~~~~~~~~~~~~~~~~~~~~~~┐
  ┊ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ▫ ┊
