@@ -3,7 +3,9 @@
 //! This file owns the window, the screen flow (menu, play, results) and the
 //! wiring between the headless core and the input, drawing and saving.
 
+mod fx;
 mod input;
+mod pickups;
 mod render;
 
 use std::path::PathBuf;
@@ -14,7 +16,7 @@ use macroquad::prelude::*;
 use viper::core::game::{Difficulty, Event, Game, Phase};
 use viper::save;
 
-use render::Renderer;
+use render::{Fonts, Renderer};
 
 fn window_conf() -> Conf {
     Conf {
@@ -160,7 +162,8 @@ impl App {
 async fn main() {
     prevent_quit();
     let mut app = App::new();
-    let mut renderer = Renderer::new();
+    let reduced_motion = std::env::var("VIPER_REDUCED_MOTION").is_ok_and(|v| v == "1");
+    let mut renderer = Renderer::new(Fonts::load(), reduced_motion);
 
     loop {
         let dt = f64::from(get_frame_time().min(0.05));
