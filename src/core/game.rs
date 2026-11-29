@@ -157,6 +157,8 @@ pub struct Game {
     clock: f64,
     /// The tail cell the last step left, for the renderer's slide.
     vacated: Option<Pos>,
+    /// How many head stones have been laid this run, counting the start.
+    laid: u64,
     stats: Stats,
     rng: Rng,
     events: Vec<Event>,
@@ -177,6 +179,7 @@ impl Game {
             cause: None,
             clock: 0.0,
             vacated: None,
+            laid: 0,
             stats: Stats::default(),
             rng: Rng::new(seed),
             events: Vec::new(),
@@ -201,6 +204,7 @@ impl Game {
         self.cause = None;
         self.clock = 0.0;
         self.vacated = None;
+        self.laid = START.len() as u64;
         self.stats = Stats::default();
         self.spawn_food();
     }
@@ -286,6 +290,7 @@ impl Game {
         }
 
         self.snake.push_front(head);
+        self.laid += 1;
         self.vacated = if eating { None } else { self.snake.pop_back() };
         self.events.push(Event::Stepped { head, wrapped });
 
@@ -377,6 +382,14 @@ impl Game {
 
     pub fn vacated(&self) -> Option<Pos> {
         self.vacated
+    }
+
+    /// A number that stays with each body segment as the snake moves:
+    /// segment `i` (0 = head) was the `stone_id(i)`-th stone laid. The
+    /// renderer uses it to keep markings fixed on the body. `i == len` is the
+    /// stone that was the tail before the last step.
+    pub fn stone_id(&self, i: usize) -> u64 {
+        self.laid.wrapping_sub(1 + i as u64)
     }
 
     pub fn delay_ms(&self) -> u32 {
@@ -598,6 +611,19 @@ mod tests {
         step(&mut g, &[]);
         assert_eq!(g.snake().len(), 4);
         assert_eq!(g.vacated(), Some(Pos::new(6, 10)));
+    }
+
+    #[test]
+    fn stone_ids_move_with_the_body() {
+        let mut g = game();
+        g.food = None;
+        let before: Vec<(Pos, u64)> = (0..3).map(|i| (g.snake()[i], g.stone_id(i))).collect();
+        step(&mut g, &[]);
+        // Each surviving segment keeps its id one place further back.
+        for (i, &old) in before.iter().take(2).enumerate() {
+            assert_eq!((g.snake()[i + 1], g.stone_id(i + 1)), old);
+        }
+        assert_eq!(g.stone_id(3), before[2].1);
     }
 
     #[test]
