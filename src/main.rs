@@ -144,11 +144,13 @@ impl App {
             }
             Screen::Play(game) => match game.phase() {
                 Phase::Over => {
-                    // On touch, a tap plays again and back goes to the menu.
-                    if is_key_pressed(KeyCode::R) || self.controls.tapped() {
+                    // On touch, the plaque's buttons, and back for the menu.
+                    let [again, menu] = render::results_buttons();
+                    if is_key_pressed(KeyCode::R) || self.controls.tapped_in(again) {
                         game.restart(self.best);
                     } else if input::pressed(&[KeyCode::Enter, KeyCode::KpEnter, KeyCode::Escape])
                         || self.controls.back()
+                        || self.controls.tapped_in(menu)
                     {
                         to_menu = true;
                         self.cues.push(Sfx::Tick);

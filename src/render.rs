@@ -661,7 +661,7 @@ impl Renderer {
             with_alpha(GROUT, 0.72 * a),
         );
 
-        let size = vec2(c * if l.turned { 20.0 } else { 22.0 }, c * 17.6);
+        let size = plaque_size(l, self.touch);
         let top_left = l.center() - size / 2.0 + vec2(0.0, rise);
         draw_tabula(top_left, size, c, a);
 
@@ -715,19 +715,70 @@ impl Renderer {
             draw_line(left, gy, right, gy, line_w, faint);
         }
 
+        if self.touch {
+            let [again, menu] = results_buttons_in(l, top_left);
+            let faces = [
+                (again, SLATE, CARRARA, "Play again"),
+                (menu, CARRARA, INK, "Menu"),
+            ];
+            for (r, face, label, text) in faces {
+                let edge = (c * 0.08).max(1.0);
+                draw_rectangle(
+                    r.x - edge,
+                    r.y - edge,
+                    r.w + edge * 2.0,
+                    r.h + edge * 2.0,
+                    ink,
+                );
+                tessera(r.x, r.y, r.w, r.h, with_alpha(face, a));
+                let baseline = r.y + r.h / 2.0 + ty.t24 * 0.33;
+                self.centered(
+                    text,
+                    r.center().x,
+                    baseline,
+                    ty.t24,
+                    with_alpha(label, a),
+                    true,
+                );
+            }
+            return;
+        }
         y += c * 2.0;
-        let (again, help) = if self.touch {
-            ("Tap to play again", "Back for the menu")
-        } else {
-            (
-                "Press R to play again",
-                "Enter or Esc for the menu, Q to quit",
-            )
-        };
-        self.centered(again, cx, y, ty.t24, ink, true);
+        self.centered("Press R to play again", cx, y, ty.t24, ink, true);
         y += c * 1.1;
+        let help = "Enter or Esc for the menu, Q to quit";
         self.centered(help, cx, y, ty.t18, with_alpha(SLATE, a), false);
     }
+}
+
+/// The results plaque's size: narrower on a turned board, and taller on a
+/// touch screen to hold its two buttons.
+fn plaque_size(l: &Layout, touch: bool) -> Vec2 {
+    let c = l.cell;
+    vec2(
+        c * if l.turned { 20.0 } else { 22.0 },
+        c * if touch { 19.4 } else { 17.6 },
+    )
+}
+
+/// The touch buttons along the foot of a plaque at `top_left`: play again,
+/// then menu. They are about 2.6 cells tall, over 40 dp on a phone.
+fn results_buttons_in(l: &Layout, top_left: Vec2) -> [Rect; 2] {
+    let c = l.cell;
+    let size = plaque_size(l, true);
+    let (h, gap) = (c * 2.6, c * 0.8);
+    let w = (size.x - c * 6.0 - gap) / 2.0;
+    let x = top_left.x + c * 3.0;
+    let y = top_left.y + size.y - c * 1.4 - h;
+    [Rect::new(x, y, w, h), Rect::new(x + w + gap, y, w, h)]
+}
+
+/// Where the results buttons are once the plaque has landed, for hit
+/// testing taps: play again, then menu.
+pub fn results_buttons() -> [Rect; 2] {
+    let l = Layout::compute(Vec2::ZERO);
+    let top_left = l.center() - plaque_size(&l, true) / 2.0;
+    results_buttons_in(&l, top_left)
 }
 
 /// Every other stone carries a diamond.
