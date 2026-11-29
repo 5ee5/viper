@@ -28,7 +28,10 @@ window, GPU-drawn graphics and tighter controls.
   the drum at IV and the sistrum at VII. It drops back to the lyre when paused or
   after a run. Each 24-second loop ends on a breath, and the loop point sits inside
   that rest, so macroquad's looping glitch falls on silence.
-- `VIPER_REDUCED_MOTION=1` turns off the shake, slides and the title animation.
+- Reduced motion, a switch on the menu, turns off the shake, slides and the title
+  animation. It is saved with the best score. `VIPER_REDUCED_MOTION=1` turns it on
+  at launch whatever was saved. On Android it starts on when the system's "Remove
+  animations" is on.
 - Resizable window.
 
 ### Changes from the C++ version
@@ -70,11 +73,13 @@ a fallback). Text uses Domitian, an OFL Palatino that is built into the game (se
 | M | Sound on and off |
 | N | Music on and off |
 
-## Best score
+## Best score and settings
 
-Stored as a plain number in `$XDG_DATA_HOME/viper/highscore`, or
+The best score is stored as a plain number in `$XDG_DATA_HOME/viper/highscore`, or
 `~/.local/share/viper/highscore` when that isn't set. Writes are atomic, and a damaged
-file is moved to `highscore.bad` rather than overwritten.
+file is moved to `highscore.bad` rather than overwritten. Settings sit next to it in
+`settings`, one `key=value` a line. On Android both live in the app's internal
+storage.
 
 ## Project layout
 
