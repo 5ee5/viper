@@ -8,11 +8,9 @@ use macroquad::audio::{
 };
 use viper::core::food::FoodKind;
 use viper::core::game::Event;
-use viper::music::{self, Mood, STEMS};
+use viper::music::{self, Mood, MUSIC_VOLUME, STEMS};
 use viper::synth::{self, Sfx};
 
-/// Overall music level under the effects.
-const MUSIC_VOLUME: f32 = 0.5;
 /// How fast a stem fades toward its target, in volume per second.
 const FADE_RATE: f32 = 1.5;
 

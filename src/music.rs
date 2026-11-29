@@ -24,6 +24,10 @@ const SEAM_SHIFT: f32 = 0.3;
 
 pub const STEMS: usize = 4;
 
+/// Overall music level under the effects. With every stem up, the music
+/// peaks a little under 0.5, so a loud effect on top doesn't clip.
+pub const MUSIC_VOLUME: f32 = 0.35;
+
 /// The chord under each bar, as (root, quality) in D Dorian.
 #[derive(Clone, Copy)]
 enum Chord {
@@ -345,6 +349,21 @@ mod tests {
             let mix = target_mix(mood);
             assert!(mix[0] > 0.0 && mix[1..].iter().all(|&v| v == 0.0));
         }
+    }
+
+    #[test]
+    fn full_mix_leaves_room_for_effects() {
+        let stems = render_stems();
+        let mix = target_mix(Mood::Playing { speed_level: 10 });
+        let peak = (0..stems[0].len())
+            .map(|i| {
+                (0..STEMS)
+                    .map(|s| stems[s][i] * mix[s] * MUSIC_VOLUME)
+                    .sum::<f32>()
+                    .abs()
+            })
+            .fold(0.0f32, f32::max);
+        assert!(peak <= 0.5, "full mix peaks at {peak}");
     }
 
     /// Write the stems out for listening:
